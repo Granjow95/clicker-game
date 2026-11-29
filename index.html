@@ -297,6 +297,27 @@
                 </div>
               </a>
             </li>
+            <li>
+              <a class="bandeau bandeau--solitaire" href="#/solitaire" aria-labelledby="b-solitaire-titre" aria-describedby="b-solitaire-desc b-solitaire-reperes">
+                <div class="bandeau__cart" aria-hidden="true">
+                  <span class="cart cart--solitaire">
+                    <span class="cart__stries"></span>
+                    <span class="cart__etiquette">
+                      <span class="cart__nom">Solitaire</span>
+                      <span class="cart__art" aria-hidden="true">
+                      <svg width="64" height="64" viewBox="0 0 16 16" shape-rendering="crispEdges"><rect class="art-encre" x="1" y="1" width="9" height="12"></rect><rect class="art-corps" x="2" y="2" width="7" height="10"></rect><rect class="art-encre" x="5" y="3" width="10" height="13"></rect><rect class="art-papier" x="6" y="4" width="8" height="11"></rect><g class="art-brique"><rect x="7" y="7" width="2" height="1"></rect><rect x="11" y="7" width="2" height="1"></rect><rect x="7" y="8" width="6" height="2"></rect><rect x="8" y="10" width="4" height="1"></rect><rect x="9" y="11" width="2" height="1"></rect></g></svg>
+                    </span>
+                    </span>
+                    <span class="cart__contacts"></span>
+                  </span>
+                </div>
+                <div class="bandeau__texte">
+                  <h3 class="bandeau__titre" id="b-solitaire-titre">Solitaire</h3>
+                  <p class="bandeau__desc" id="b-solitaire-desc">Trie le paquet de l’As au Roi en suivant les vraies règles. Tirage 1 ou 3, et ta partie reprend là où tu l’as laissée.</p>
+                  <ul class="bandeau__reperes" id="b-solitaire-reperes"><li class="chip">Solo</li><li class="chip">Cartes</li><li class="chip">Sauvegarde</li></ul>
+                </div>
+              </a>
+            </li>
           </ul>
           </section>
         </div>
@@ -804,6 +825,9 @@
         <div class="jeu-montage" data-montage></div>
       </section>
       <section data-vue="sudoku" hidden>
+        <div class="jeu-montage" data-montage></div>
+      </section>
+      <section data-vue="solitaire" hidden>
         <div class="jeu-montage" data-montage></div>
       </section>
     </main>

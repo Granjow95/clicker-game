@@ -29,6 +29,7 @@ const granRouter = (() => {
     { pattern: /^\/plus-ou-moins$/, redirect: '#/potager' }, // jeu retiré, remplacé par le Potager
     { pattern: /^\/frappe$/, js: ['frappe-donnees.js', 'frappe.js'], view: 'frappe', monde: 'frappe', css: 'frappe', label: 'Course de frappe', title: "Course de frappe, Gran'Games" },
     { pattern: /^\/sudoku$/, js: ['sudoku.js'], view: 'sudoku', monde: 'sudoku', css: 'sudoku', label: 'Sudoku', title: "Sudoku, Gran'Games" },
+    { pattern: /^\/solitaire$/, js: ['solitaire-logique.js', 'solitaire.js'], view: 'solitaire', monde: 'solitaire', css: 'solitaire', label: 'Solitaire', title: "Solitaire, Gran'Games" },
     { pattern: /^\/frappe\/[^/]*$/, redirect: '#/frappe' }, // pas de salle à code pour ce jeu : renvoi vers l'entrée
   ];
   const NOT_FOUND = { view: '404', title: "Page introuvable, Gran'Games", params: {} };

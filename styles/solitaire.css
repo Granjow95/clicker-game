@@ -1,0 +1,110 @@
+/* ==========================================================================
+   Solitaire : « Le tapis ». Monde : <body data-monde="solitaire">
+   Cartes parchemin sur tapis bleu-vert. Variables --monde-* dans base.css.
+   Teinte ET forme (♠ ♥ ♦ ♣) sur chaque carte ; sélection = contour et levée. Utilisable dès 320 px.
+   ========================================================================== */
+[data-monde="solitaire"] {
+  background-image: radial-gradient(rgba(255, 255, 255, .035) 1px, transparent 1px);
+  background-size: 6px 6px;
+  --sol-papier: #FBF6E4;
+  --sol-rouge: #A8261B; /* 6,6:1 sur la carte */
+  --sol-noir: #1B1D16;
+}
+
+.sol { max-width: 960px; margin-inline: auto; color: var(--monde-texte); }
+.sol-ecran { display: flex; flex-direction: column; gap: var(--e-4); }
+.sol h1, .sol h2 { outline: none; }
+.sol .key--fantome { color: var(--monde-texte); border-color: var(--monde-texte); }
+.sol-entete { padding-top: var(--e-4); }
+.sol-titre { margin: 0; font: 400 clamp(52px, 11vw, 92px) / 1 var(--monde-police); }
+.sol-accroche { margin: var(--e-2) 0 0; max-width: 60ch; color: var(--monde-texte-doux); }
+.sol-accroche:empty { display: none; }
+.sol-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-2) var(--e-3); }
+
+/* Départ */
+.sol-carton { display: flex; flex-direction: column; align-items: flex-start; gap: var(--e-2); padding: var(--e-5); background: var(--parchemin); color: var(--encre); border: var(--trait); border-radius: var(--rayon-touche); box-shadow: var(--epaisseur); }
+.sol-carton :focus-visible { outline-color: var(--faience); }
+.sol-carton p { margin: 0; }
+.sol-carton .key { margin-top: auto; }
+.sol-carton__nom { margin: 0; font: 400 34px / 1 var(--monde-police); }
+.sol-carton .sol-carton__note { margin-bottom: var(--e-3); font-size: var(--t-14); color: var(--texte-corps-papier); }
+.sol-reprise { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--e-3) var(--e-5); background: var(--bouton-dor); }
+.sol-reprise .key { margin: 0; background: var(--encre); color: var(--bouton-dor); }
+.sol-reprise :focus-visible { outline-color: var(--encre); }
+.sol-tirages { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: var(--e-4); }
+.sol-regles { padding: var(--e-4) var(--e-5); background: var(--monde-surface); border: 2px solid var(--monde-bord); border-radius: var(--rayon-touche); }
+.sol-regles summary { min-height: 28px; font-weight: 600; cursor: pointer; }
+.sol-regles ul { margin: var(--e-3) 0; padding-left: 20px; display: grid; gap: var(--e-2); }
+.sol-regles p { margin: var(--e-2) 0 0; }
+
+/* Barre */
+.sol-jeu { gap: var(--e-3); max-width: 868px; margin-inline: auto; } /* 7 cartes de 112 px et leurs écarts */
+.sol-barre { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--e-2) var(--e-5); }
+.sol-hud { display: flex; flex-wrap: wrap; gap: var(--e-2) var(--e-5); }
+.sol-hud__bloc { display: flex; align-items: baseline; gap: var(--e-2); }
+.sol-hud__lib { font-size: var(--t-14); color: var(--monde-texte-doux); }
+.sol-hud__val { min-width: 2ch; font: 600 var(--t-20) var(--police-texte); font-variant-numeric: tabular-nums; }
+
+/* Plateau */
+.sol-plateau { position: relative; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.sol-place, .sol-carte {
+  position: absolute; left: 0; top: 0; width: var(--sol-l); height: var(--sol-h); margin: 0; padding: 0;
+  border-radius: calc(var(--sol-l) * .08); cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.sol-place { display: grid; place-items: center; background: rgba(0, 0, 0, .16); border: 2px dashed var(--monde-bord); color: var(--monde-texte-doux); }
+.sol-place--talon { border-style: solid; }
+.sol-place__signe { font-size: calc(var(--sol-l) * .5); line-height: 1; }
+.sol-place--fini .sol-place__signe { opacity: .3; }
+.sol-place__forme { width: 46%; fill: currentColor; opacity: .55; }
+.sol-carte {
+  background: var(--sol-papier); border: 2px solid var(--encre); box-shadow: 0 2px 0 rgba(0, 0, 0, .35);
+  transition: transform 180ms var(--ease-out); touch-action: none;
+}
+.sol-carte--rouge { --sol-encre: var(--sol-rouge); }
+.sol-carte--muette { pointer-events: none; }
+.sol-plateau--fige .sol-carte { transition: none; }
+.sol-face { position: absolute; inset: 0; width: 100%; height: 100%; fill: var(--sol-encre, var(--sol-noir)); }
+.sol-face text { font-family: var(--police-texte); font-weight: 800; }
+.sol-coin { font-size: 25px; letter-spacing: -1px; }
+.sol-coin-petit { font-size: 48px; letter-spacing: -2px; }
+.sol-coin-petit--dix { font-size: 44px; letter-spacing: -5px; }
+.sol-cadre { fill: #F2E4B4; stroke: currentColor; stroke-width: 1.5; }
+.sol-coiffe { fill: var(--bouton-dor); stroke: var(--sol-noir); stroke-width: 2; stroke-linejoin: round; }
+.sol-face .sol-figure { font: 400 48px / 1 var(--police-pixel); text-anchor: middle; }
+.sol-face--petit { display: none; }
+.sol-plateau--petit .sol-face--petit { display: block; }
+.sol-plateau--petit .sol-face--grand { display: none; }
+.sol-plateau--petit .sol-carte { border-width: 1px; }
+.sol-dos { display: none; position: absolute; inset: 6%; border: 2px solid #8A2F2A; border-radius: calc(var(--sol-l) * .04); background: repeating-conic-gradient(#8A2F2A 0 25%, #A9463C 0 50%) 0 0 / 10px 10px; }
+.sol-carte--dos .sol-dos { display: block; }
+.sol-carte--dos .sol-face { display: none; }
+.sol-carte:focus-visible, .sol-place:focus-visible { outline: 4px solid var(--monde-focus); outline-offset: 1px; }
+.sol-carte--sel { box-shadow: 0 0 0 4px var(--bouton-dor), 0 8px 0 rgba(0, 0, 0, .35); }
+.sol-carte--sel::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: rgba(242, 182, 48, .2); }
+.sol-carte--glisse { transition: none; cursor: grabbing; box-shadow: 0 10px 0 rgba(0, 0, 0, .3); }
+.sol--cible { outline: 3px dashed var(--bouton-dor); outline-offset: -5px; }
+.sol-carte.sol--cible { outline-color: #8A5A00; }
+.sol--indice { animation: sol-indice 600ms var(--ease-in-out) 3; }
+@keyframes sol-indice { 50% { box-shadow: 0 0 0 5px var(--bouton-dor); } }
+.sol-plateau--gagne .sol-carte:not(.sol-carte--muette) { animation: sol-gagne 500ms var(--ease-in-out) 3; }
+@keyframes sol-gagne { 50% { translate: 0 -14px; } }
+
+/* Fin */
+.sol-fin { align-items: center; padding-top: var(--e-7); text-align: center; }
+.sol-fin__score { margin: 0; font: 400 var(--t-48) / 1 var(--monde-police); color: var(--monde-accent); }
+.sol-fin__note { margin: 0; font-weight: 800; }
+.sol-fin .sol-actions { justify-content: center; margin-top: var(--e-4); }
+.sol-dialogue__titre { margin: 0; font: 400 var(--t-26) / 1.1 var(--police-pixel); }
+.sol dialog p { margin: 0; }
+
+@media (max-width: 640px) {
+  .jeu-montage:has(.sol) { padding-inline: var(--e-2); }
+  .sol-carton .key { width: 100%; }
+  .sol-jeu .sol-actions { gap: var(--e-2); width: 100%; }
+  .sol-jeu .sol-actions .key { flex: 1 1 auto; padding-inline: 6px; font-size: var(--t-14); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sol-carte { transition: none; }
+  .sol--indice { animation: none; box-shadow: 0 0 0 5px var(--bouton-dor); }
+  .sol-plateau--gagne .sol-carte:not(.sol-carte--muette) { animation: none; }
+}

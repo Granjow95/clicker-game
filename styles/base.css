@@ -127,7 +127,7 @@ a:hover { text-decoration-thickness: 3px; }
 /* ---------- 3. En-tête (console) ---------- */
 /* Couleurs de la barre : accueil et profil par défaut, teintées par le monde en jeu. La forme ne change jamais.
    Contrastes texte/fond vérifiés (>= 4,5:1) : encre/parchemin 13,9 ; imposteur 7,8 ; lyrics 4,75 ; karaoke 10,5 ;
-   frappe 10,6 ; echo 12,5 ; gribouille, petit-bac, mot-cache >= 12,9 ; potager 12,4 ; spy-names 15,2 ; sudoku 11,1. */
+   frappe 10,6 ; echo 12,5 ; gribouille, petit-bac, mot-cache >= 12,9 ; potager 12,4 ; spy-names 15,2 ; sudoku 11,1 ; solitaire 8,1. */
 .console {
   --nav-fond: var(--encre); --nav-texte: var(--parchemin); --nav-accent: var(--bouton-dor);
   position: sticky; top: 0; z-index: 50;
@@ -386,6 +386,7 @@ html.retour::view-transition-new(root) { animation: none; }
 [data-monde="potager"] { --monde-fond: #3B2A1A; --monde-surface: #4E3924; --monde-bord: #7A5A38; --monde-texte: #EFE8CC; --monde-texte-doux: #D8CFAC; --monde-accent: #F2B630; --monde-police: var(--police-pixel); --monde-focus: #F2B630; }
 [data-monde="spy-names"] { --monde-fond: #161B2B; --monde-surface: #222A40; --monde-bord: #3D4868; --monde-texte: #EFE8CC; --monde-texte-doux: #C9C6B0; --monde-accent: #F2B630; --monde-police: "Special Elite", monospace; --monde-focus: #F2B630; }
 [data-monde="sudoku"] { --monde-fond: #1C2F44; --monde-surface: #26405B; --monde-bord: #47688A; --monde-texte: #EFE8CC; --monde-texte-doux: #C9D6E4; --monde-accent: #F2B630; --monde-police: "Special Elite", monospace; --monde-focus: #F2B630; }
+[data-monde="solitaire"] { --monde-fond: #0F4A4C; --monde-surface: #0B3739; --monde-bord: #3F8A8C; --monde-texte: #EFE8CC; --monde-texte-doux: #C4DEDC; --monde-accent: #F2B630; --monde-police: var(--police-pixel); --monde-focus: #F2B630; }
 [data-monde="frappe"] { --monde-fond: #2F3134; --monde-surface: #1F2022; --monde-bord: #4A4D52; --monde-texte: #EFE8CC; --monde-texte-doux: #C9CBCF; --monde-accent: #F2B630; --monde-police: "VT323", monospace; --monde-focus: #F2B630; }
 
 /* ---------- 17. Console : compte, retour (ajouts du socle) ---------- */

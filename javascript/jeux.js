@@ -14,6 +14,7 @@ const GRAN_JEUX = [
   { id: 'potager', nom: 'Potager', route: '/potager', mode: 'solo', unite: 'niveau', couleur: '#4F8A2B' },
   { id: 'frappe', nom: 'Course de frappe', route: '/frappe', mode: 'solo', unite: 'mots/min', couleur: '#2F3134' },
   { id: 'sudoku', nom: 'Sudoku', route: '/sudoku', mode: 'solo', unite: 'points', couleur: '#33557A' },
+  { id: 'solitaire', nom: 'Solitaire', route: '/solitaire', mode: 'solo', unite: 'points', couleur: '#0F4A4C' },
 ];
 
 const granStats = (() => {

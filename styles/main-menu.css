@@ -26,6 +26,7 @@
 .cart--mot-cache { --cart-corps: #4E7A2C; --cart-etiquette: #EFE8CC; --cart-encre: #1B1D16; --cart-police: var(--police-pixel); --cart-taille: 30px; --cart-angle: 2deg; }
 .cart--echo { --cart-corps: #1F2022; --cart-etiquette: #EFE8CC; --cart-encre: #1B1D16; --cart-police: "VT323", monospace; --cart-taille: 40px; --cart-angle: -3deg; }
 .cart--sudoku { --cart-corps: #33557A; --cart-etiquette: #EFE8CC; --cart-encre: #1B1D16; --cart-police: "Special Elite", monospace; --cart-taille: 32px; --cart-angle: 2deg; }
+.cart--solitaire { --cart-corps: #0F4A4C; --cart-etiquette: #EFE8CC; --cart-encre: #1B1D16; --cart-police: var(--police-pixel); --cart-taille: 32px; --cart-angle: -2deg; }
 .cart--frappe { --cart-corps: #2F3134; --cart-etiquette: #F2B630; --cart-encre: #1B1D16; --cart-police: "VT323", monospace; --cart-taille: 38px; --cart-angle: -3deg; }
 
 /* --- Zone « Reprendre » (haut de l'accueil, remplie par app.js) --- */
@@ -96,6 +97,7 @@
 .accueil--entre .bandeaux > li:nth-child(4) { --i: 3; }
 .accueil--entre .bandeaux > li:nth-child(5) { --i: 4; }
 .accueil--entre .bandeaux > li:nth-child(6) { --i: 5; }
+.accueil--entre .bandeaux > li:nth-child(7) { --i: 6; }
 @media (prefers-reduced-motion: reduce) {
   .bandeau, .bandeau .cart { transition-property: background-color, color; }
   .bandeau:active { transform: none; }
@@ -237,3 +239,5 @@
 .cart--potager .art-terre { fill: #6B3F1D; }
 .cart--potager .art-pousse { fill: #2F6B2A; }
 .cart--potager .art-fruit { fill: #B83A24; }
+/* Solitaire : carte claire */
+.cart--solitaire .art-papier { fill: #FBF6E4; }

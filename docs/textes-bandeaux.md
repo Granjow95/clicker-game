@@ -22,6 +22,7 @@ Gabarit : 2 phrases, 90 à 140 caractères, tutoiement, sentence case, sans tire
 | Potager | Plante, récolte, vends et agrandis ta ferme. Ton potager pousse même quand tu n’es pas là, et ta partie est sauvegardée. | `Solo` · `Farming` · `Sauvegarde` |
 | Course de frappe | Tape la phrase plus vite que les robots et que ton propre record. Une faute te bloque tant que tu ne l’as pas corrigée. | `Solo` · `Rapidité` |
 | Sudoku | Remplis la grille de 1 à 9 sans répétition. Trois difficultés, une partie gardée sur ton compte et un classement de tous les joueurs. | `Solo` · `Sauvegarde` · `Classement` |
+| Solitaire | Trie le paquet de l’As au Roi en suivant les vraies règles. Tirage 1 ou 3, et ta partie reprend là où tu l’as laissée. | `Solo` · `Cartes` · `Sauvegarde` |
 
 ## Sources des repères
 
@@ -31,3 +32,4 @@ Gabarit : 2 phrases, 90 à 140 caractères, tutoiement, sentence case, sans tire
 - Karaoké : `MAX_KARAOKE_PLAYERS = 10`, salle sur le registre commun (`kk:*`), l'hôte fait défiler les lignes ; mode solo disponible.
 - Potager : jeu de farming incrémental (`javascript/potager.js`, `potager-donnees.js`), sauvegarde locale + code d'export.
 - Course de frappe : solo contre trois robots et le fantôme de ton record (`javascript/frappe-donnees.js`).
+- Solitaire : Klondike, règles dans `javascript/solitaire-logique.js`, sauvegarde locale (`granGames:solitaire:partie`).

@@ -30,7 +30,7 @@ function client(token) {
 
 test("registre : les jeux solo sont tous des jeux connus", () => {
   for (const g of SOLO_GAMES) assert.ok(GAMES.has(g), g);
-  assert.equal(GAMES.size, 11);
+  assert.equal(GAMES.size, 12);
 });
 
 test("solo_result : compte requis, liste blanche, score plafonné, meta nettoyée", async () => {
