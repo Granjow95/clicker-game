@@ -9,6 +9,7 @@ Gabarit : 2 phrases, 90 à 140 caractères, tutoiement, sentence case, sans tire
 | Imposteur | Chacun reçoit le même mot, sauf un. Donne un indice et démasque l’imposteur avant qu’il te démasque. | `3 à 8 joueurs` · `Bluff` · `Mr White` |
 | Gribouille | Un joueur dessine le mot. Les autres devinent dans le chat, le plus rapide gagne. | `2 à 8 joueurs` · `Dessin` |
 | Petit Bac | Une lettre, des catégories, un chrono. Les réponses valides et uniques rapportent des points. | `2 à 10 joueurs` · `Mots` |
+| Spy Names | Deux équipes, 25 noms de code. Ton chef espion n’a droit qu’à un mot pour te faire trouver tes agents, sans tomber sur l’assassin. | `4 à 12 joueurs` · `Équipes` · `Mots` |
 | Karaoké | Lance une chanson et suis les paroles qui défilent. En salle, tout le monde chante la même chanson en même temps. | `Solo ou salle` · `jusqu’à 10 joueurs` · `Coopératif` |
 
 ## On joue tout seul
@@ -25,6 +26,7 @@ Gabarit : 2 phrases, 90 à 140 caractères, tutoiement, sentence case, sans tire
 
 - Imposteur : `MAX_IMPOSTEUR_PLAYERS = 8`, au moins 3 joueurs connectés pour lancer, Mr White à partir de 4 (`backend/games/imposteur.js`).
 - Gribouille : `MAX_GRIBOUILLE_PLAYERS = 8`, au moins 2 joueurs. Petit Bac : `MAX_PETITBAC_PLAYERS = 10`, au moins 2.
+- Spy Names : `MAX_SPYNAMES_PLAYERS = 12`, au moins un chef espion et un agent connectés par équipe pour lancer, soit 4 joueurs (`backend/games/spy-names.js`).
 - Karaoké : `MAX_KARAOKE_PLAYERS = 10`, salle sur le registre commun (`kk:*`), l'hôte fait défiler les lignes ; mode solo disponible.
 - Potager : jeu de farming incrémental (`javascript/potager.js`, `potager-donnees.js`), sauvegarde locale + code d'export.
 - Course de frappe : solo contre trois robots et le fantôme de ton record (`javascript/frappe-donnees.js`).

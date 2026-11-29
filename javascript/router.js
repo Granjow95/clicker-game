@@ -17,6 +17,8 @@ const granRouter = (() => {
     { pattern: /^\/gribouille\/([A-Za-z]{4})$/, upper: true, view: 'gribouille', monde: 'gribouille', css: 'gribouille', label: 'Gribouille', title: 'Gribouille, salle {1}', params: ['code'] },
     { pattern: /^\/petit-bac$/, view: 'petit-bac', monde: 'petit-bac', css: 'petit-bac', label: 'Petit Bac', title: "Petit Bac, Gran'Games" },
     { pattern: /^\/petit-bac\/([A-Za-z]{4})$/, upper: true, view: 'petit-bac', monde: 'petit-bac', css: 'petit-bac', label: 'Petit Bac', title: 'Petit Bac, salle {1}', params: ['code'] },
+    { pattern: /^\/spy-names$/, js: ['spy-names.js'], view: 'spy-names', monde: 'spy-names', css: 'spy-names', label: 'Spy Names', title: "Spy Names, Gran'Games" },
+    { pattern: /^\/spy-names\/([A-Za-z]{4})$/, upper: true, js: ['spy-names.js'], view: 'spy-names', monde: 'spy-names', css: 'spy-names', label: 'Spy Names', title: 'Spy Names, salle {1}', params: ['code'] },
     { pattern: /^\/mot-cache$/, js: ['mot-cache-mots.js', 'mot-cache-logique.js', 'mot-cache.js'], view: 'mot-cache', monde: 'mot-cache', css: 'mot-cache', label: 'Mot Caché', title: "Mot Caché, Gran'Games" },
     { pattern: /^\/echo$/, js: ['echo.js'], view: 'echo', monde: 'echo', css: 'echo', label: 'Écho', title: "Écho, Gran'Games" },
     { pattern: /^\/lyrics$/, view: 'lyrics', monde: 'lyrics', css: 'lyrics', label: 'Lyrics', title: "Lyrics, Gran'Games" },

@@ -2,7 +2,7 @@ const { clean, createRateLimiter, createKeyedLimiter } = require("./util");
 const { getSupabase } = require("./supabase");
 
 // Tous les jeux du registre client (javascript/jeux.js). SOLO_GAMES : ceux qui peuvent envoyer solo_result.
-const GAMES = new Set(["imposteur", "gribouille", "petit-bac", "karaoke", "lyrics", "mot-cache", "echo", "potager", "frappe"]);
+const GAMES = new Set(["imposteur", "gribouille", "petit-bac", "spy-names", "karaoke", "lyrics", "mot-cache", "echo", "potager", "frappe"]);
 // Lyrics a sa propre voie (lyrics_result, limites dédiées) : il n'est pas accepté ici.
 const SOLO_GAMES = new Set(["mot-cache", "echo", "frappe", "potager"]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -111,7 +111,7 @@ function hasDistinctAccounts(players) {
   return ids.size >= 2;
 }
 
-// Fin de partie classée (Gribouille, Petit Bac) : une ligne par compte, rien sous 2 identités distinctes.
+// Fin de partie classée (Gribouille, Petit Bac ; Spy Names a sa propre boucle par équipe) : une ligne par compte, rien sous 2 identités distinctes.
 // players : { pid, userId } ; scoreOf(pid) -> score final. Gagnant = meilleur score (ex æquo compris).
 function recordRanking(results, { game, players, scoreOf, rounds }) {
   if (!results || typeof results.record !== "function") return;

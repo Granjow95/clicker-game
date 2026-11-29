@@ -38,6 +38,7 @@ module.exports = {
   MAX_KARAOKE_PLAYERS: 10,
   MAX_GRIBOUILLE_PLAYERS: 8,
   MAX_PETITBAC_PLAYERS: 10,
+  MAX_SPYNAMES_PLAYERS: 12,
   ROOM_CODE_ALPHABET: "BCDFGHJKLMNPQRSTVWXZ",
   ROOM_CODE_LENGTH: 4,
   // Période de grâce avant retrait d'un joueur déconnecté en partie (surchargeable pour les tests).

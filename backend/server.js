@@ -13,6 +13,7 @@ const { createImposteur } = require("./games/imposteur");
 const { createKaraoke } = require("./games/karaoke");
 const { createGribouille } = require("./games/gribouille");
 const { createPetitBac } = require("./games/petit-bac");
+const { createSpyNames } = require("./games/spy-names");
 
 const app = express();
 app.disable("x-powered-by");
@@ -63,6 +64,7 @@ const imposteur = createImposteur(io, results);
 const karaoke = createKaraoke(io, results);
 const gribouille = createGribouille(io, results);
 const petitBac = createPetitBac(io, results);
+const spyNames = createSpyNames(io, results);
 // Logs de connexion seulement quand le serveur est lancé directement (pas sous node --test).
 const verbose = require.main === module;
 
@@ -83,6 +85,7 @@ io.on("connection", (socket) => {
     karaoke.forgetUser(uid);
     gribouille.forgetUser(uid);
     petitBac.forgetUser(uid);
+    spyNames.forgetUser(uid);
   });
   results.registerLyrics(socket);
   results.registerSolo(socket);
@@ -90,12 +93,14 @@ io.on("connection", (socket) => {
   karaoke.register(socket);
   gribouille.register(socket);
   petitBac.register(socket);
+  spyNames.register(socket);
 
   socket.on("disconnect", () => {
     imposteur.onDisconnect(socket);
     karaoke.onDisconnect(socket);
     gribouille.onDisconnect(socket);
     petitBac.onDisconnect(socket);
+    spyNames.onDisconnect(socket);
     if (verbose) console.log("❌ Un joueur s'est déconnecté :", socket.id);
   });
 });
