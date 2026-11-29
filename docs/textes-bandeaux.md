@@ -21,6 +21,7 @@ Gabarit : 2 phrases, 90 à 140 caractères, tutoiement, sentence case, sans tire
 | Écho | Retiens la séquence de couleurs et de sons, puis rejoue-la. Elle s’allonge à chaque tour. | `Solo` · `~3 min` · `Mémoire` |
 | Potager | Plante, récolte, vends et agrandis ta ferme. Ton potager pousse même quand tu n’es pas là, et ta partie est sauvegardée. | `Solo` · `Farming` · `Sauvegarde` |
 | Course de frappe | Tape la phrase plus vite que les robots et que ton propre record. Une faute te bloque tant que tu ne l’as pas corrigée. | `Solo` · `Rapidité` |
+| Sudoku | Remplis la grille de 1 à 9 sans répétition. Trois difficultés, une partie gardée sur ton compte et un classement de tous les joueurs. | `Solo` · `Sauvegarde` · `Classement` |
 
 ## Sources des repères
 

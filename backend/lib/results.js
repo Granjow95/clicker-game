@@ -2,7 +2,8 @@ const { clean, createRateLimiter, createKeyedLimiter } = require("./util");
 const { getSupabase } = require("./supabase");
 
 // Tous les jeux du registre client (javascript/jeux.js). SOLO_GAMES : ceux qui peuvent envoyer solo_result.
-const GAMES = new Set(["imposteur", "gribouille", "petit-bac", "spy-names", "karaoke", "lyrics", "mot-cache", "echo", "potager", "frappe"]);
+const GAMES = new Set(["imposteur", "gribouille", "petit-bac", "spy-names", "karaoke", "lyrics", "mot-cache", "echo", "potager", "frappe", "sudoku"]);
+// Sudoku est enregistré par le serveur (games/sudoku.js) : jamais par solo_result.
 // Lyrics a sa propre voie (lyrics_result, limites dédiées) : il n'est pas accepté ici.
 const SOLO_GAMES = new Set(["mot-cache", "echo", "frappe", "potager"]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

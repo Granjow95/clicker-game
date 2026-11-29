@@ -1,6 +1,6 @@
 # granGames
 
-10 mini-jeux : Imposteur, Gribouille, Petit Bac, Spy Names, Karaoké en multi ; Lyrics, Mot Caché, Écho, Potager et Course de frappe en solo. Front : HTML/CSS/JS vanilla (`index.html`, `javascript/`, `styles/`). Back : `backend/server.js` (Express 5 + Socket.io 4, `cd backend && npm start`).
+11 mini-jeux : Imposteur, Gribouille, Petit Bac, Spy Names, Karaoké en multi ; Lyrics, Mot Caché, Écho, Potager, Course de frappe et Sudoku en solo. Front : HTML/CSS/JS vanilla (`index.html`, `javascript/`, `styles/`). Back : `backend/server.js` (Express 5 + Socket.io 4, `cd backend && npm start`).
 
 ## Équipe
 
@@ -29,6 +29,7 @@ Sous-agents définis dans `.claude/agents/`.
 - Minuteurs serveur : toujours `unref()`.
 - Registre des jeux : `javascript/jeux.js` (`GRAN_JEUX`) est la seule liste côté client (profil, accueil, jeu au hasard, reprise). Pour ajouter ou retirer un jeu : mettre à jour `GRAN_JEUX`, `GAMES` / `SOLO_GAMES` dans `backend/lib/results.js`, la migration de la contrainte `game_results_game_check` (`docs/sql/`), le bandeau de l'accueil, la route et la section `data-vue`. Un jeu solo appelle `granStats.enregistrer(id, { score, gagne, manches, meta })` en fin de partie.
 - Une seule navbar (`header.console`) et un seul footer (`footer.pied`, accueil et profil uniquement) pour tout le site : ne jamais les dupliquer dans une vue ; seule la couleur varie, via les variables `--monde-*` du jeu courant.
+- Sudoku : le serveur fait autorité pour les comptes (`backend/games/sudoku.js`, événements `sdk:`, table `sudoku_games`, ADR 0006) : jamais la solution dans une réponse à un compte, toute écriture passe par le compare-et-écrit sur `rev`, pénalité écrite avant de révéler quoi que ce soit. Résultat enregistré par le serveur (absent de `SOLO_GAMES`), classement par la RPC `sudoku_classement`.
 - Côté client, tout pseudo ou indice affiché via `innerHTML` doit passer par `esc()` (ou utiliser `textContent`).
 - États serveur dans des dictionnaires sans prototype (`Object.create(null)`), un socket = une salle par jeu.
 - Imposteur : `impostorId` et `whiteId` sont des `pid`, jamais divulgués avant `reveal_results` ; Mr White à partir de 4 joueurs. La phase de manche (`hints` / `voting` / `white_guess` / `revealed`) est vérifiée côté serveur ; le départ définitif d'un joueur en cours de manche est géré dans `onPlayerRemove` (crochet `onRemove` du registre).

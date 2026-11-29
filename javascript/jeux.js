@@ -13,6 +13,7 @@ const GRAN_JEUX = [
   { id: 'echo', nom: 'Écho', route: '/echo', mode: 'solo', unite: 'niveau', couleur: '#7A4FB0' },
   { id: 'potager', nom: 'Potager', route: '/potager', mode: 'solo', unite: 'niveau', couleur: '#4F8A2B' },
   { id: 'frappe', nom: 'Course de frappe', route: '/frappe', mode: 'solo', unite: 'mots/min', couleur: '#2F3134' },
+  { id: 'sudoku', nom: 'Sudoku', route: '/sudoku', mode: 'solo', unite: 'points', couleur: '#33557A' },
 ];
 
 const granStats = (() => {

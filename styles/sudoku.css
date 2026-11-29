@@ -1,0 +1,153 @@
+/* ==========================================================================
+   Sudoku : « La page de jeux du journal ». Monde : <body data-monde="sudoku">
+   Papier parchemin, encre et machine à écrire sur fond bleu nuit. Variables --monde-* dans base.css.
+   Jamais la couleur seule : chiffre faux = barré, doublon = souligné, indice = italique et coin marqué,
+   case choisie = contour épais. Utilisable dès 320 px, sans défilement horizontal.
+   ========================================================================== */
+[data-monde="sudoku"] {
+  background-image: repeating-linear-gradient(0deg, rgba(255, 255, 255, .025) 0 1px, transparent 1px 28px);
+  --sdk-encre-joueur: #1F4E8C; /* 7,0:1 sur parchemin */
+  --sdk-faute: #9A2E1B;
+  --sdk-indice: #5A4300;
+}
+
+.sdk { max-width: 1040px; margin-inline: auto; color: var(--monde-texte); }
+.sdk-ecran { display: flex; flex-direction: column; gap: var(--e-4); }
+.sdk-ecran[hidden] { display: none; }
+.sdk h1, .sdk h2 { outline: none; }
+.sdk .key--fantome { color: var(--monde-texte); border-color: var(--monde-texte); }
+
+.sdk-entete { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--e-4); padding-top: var(--e-4); }
+.sdk-titre { margin: 0; font: 400 clamp(48px, 10vw, 84px) / 1 var(--monde-police); }
+.sdk-titre--fin { font-size: clamp(34px, 7vw, 56px); }
+.sdk-accroche { margin: var(--e-2) 0 0; max-width: 56ch; color: var(--monde-texte-doux); }
+.sdk-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-3); }
+
+.sdk-compte { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--e-3) var(--e-5); padding: var(--e-4); background: var(--monde-surface); border: 2px solid var(--monde-bord); border-radius: var(--rayon-touche); }
+.sdk-compte p { margin: 0; flex: 1 1 300px; }
+.sdk-compte--ok { border-color: var(--pomme); }
+
+/* Difficultés */
+.sdk-niveaux { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: var(--e-4); }
+.sdk-carte { display: flex; flex-direction: column; gap: var(--e-2); padding: var(--e-5); background: var(--parchemin); color: var(--encre); border: var(--trait); border-radius: var(--rayon-touche); box-shadow: var(--epaisseur); }
+.sdk-carte :focus-visible { outline-color: var(--faience); }
+.sdk-carte__nom { margin: 0; font: 400 34px / 1 var(--monde-police); }
+.sdk-carte__aide { margin: 0; color: var(--texte-corps-papier); }
+.sdk-carte__points { margin: 0; font-weight: 600; }
+.sdk-carte__etat { margin: 0; font-size: var(--t-14); color: var(--texte-corps-papier); font-variant-numeric: tabular-nums; }
+.sdk-carte .sdk-actions { margin-top: auto; padding-top: var(--e-2); }
+.sdk-progres { height: 12px; margin-top: var(--e-2); border: 2px solid var(--encre); background: var(--papier-ombre); }
+.sdk-progres span { display: block; height: 100%; background: var(--sdk-encre-joueur); }
+
+/* Jeu */
+.sdk-barre { display: flex; align-items: center; justify-content: space-between; gap: var(--e-3); }
+.sdk-niveau { margin: 0; font: 400 var(--t-26) / 1 var(--monde-police); }
+.sdk-hud { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--e-2) var(--e-6); }
+.sdk-hud__bloc { display: flex; align-items: baseline; gap: var(--e-2); }
+.sdk-hud__lib { font-size: var(--t-14); color: var(--monde-texte-doux); }
+.sdk-hud__val { font: 600 var(--t-20) var(--police-texte); font-variant-numeric: tabular-nums; }
+
+.sdk-table { display: grid; grid-template-columns: minmax(0, 560px) minmax(240px, 320px); justify-content: center; align-items: start; gap: var(--e-6); }
+.sdk-plateau { position: relative; min-width: 0; }
+.sdk-grille { container-type: inline-size; aspect-ratio: 1; display: grid; grid-template-rows: repeat(9, 1fr); background: var(--parchemin); border: 4px solid var(--encre); box-shadow: var(--epaisseur-fenetre); touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.sdk-rangee { display: grid; grid-template-columns: repeat(9, 1fr); min-height: 0; }
+.sdk-case { position: relative; display: grid; place-items: center; min-width: 0; min-height: 0; cursor: pointer; color: var(--sdk-encre-joueur); border-right: 1px solid #A59E80; border-bottom: 1px solid #A59E80; -webkit-tap-highlight-color: transparent; }
+.sdk-case:nth-child(9) { border-right: 0; }
+.sdk-rangee:nth-child(9) .sdk-case { border-bottom: 0; }
+.sdk-case--bord-d { border-right: 3px solid var(--encre); }
+.sdk-case--bord-b { border-bottom: 3px solid var(--encre); }
+.sdk-chiffre { font: 600 6.4cqw / 1 var(--police-texte); font-variant-numeric: lining-nums tabular-nums; }
+.sdk-case--donnee { color: var(--encre); background: #E6DEBF; }
+.sdk-case--donnee .sdk-chiffre { font-weight: 800; }
+.sdk-case--voisine { background: #DFE3D6; }
+.sdk-case--donnee.sdk-case--voisine { background: #D3D6C6; }
+.sdk-case--meme { background: #F2D98C; }
+.sdk-case--indice { color: var(--sdk-indice); }
+.sdk-case--indice .sdk-chiffre { font-style: italic; }
+.sdk-case--indice::after { content: ""; position: absolute; top: 0; right: 0; border: 1.1cqw solid; border-color: var(--sdk-indice) var(--sdk-indice) transparent transparent; }
+.sdk-case--double .sdk-chiffre, .sdk-case--double-donnee .sdk-chiffre { text-decoration: underline wavy; text-decoration-thickness: 2px; text-underline-offset: 2px; }
+.sdk-case--double, .sdk-case--faute { color: var(--sdk-faute); }
+.sdk-case--faute { background: #F3CDBF; }
+.sdk-case--faute .sdk-chiffre { text-decoration: line-through; text-decoration-thickness: 2px; }
+.sdk-case--choisie, .sdk-case--choisie.sdk-case--donnee { background: #F7C84A; box-shadow: inset 0 0 0 3px var(--encre); z-index: 1; }
+.sdk-case:focus-visible { outline: 3px solid var(--faience); outline-offset: -5px; z-index: 2; }
+.sdk-grille--notes .sdk-case--choisie { box-shadow: inset 0 0 0 3px var(--encre); background-image: repeating-linear-gradient(135deg, transparent 0 6px, rgba(27, 29, 22, .12) 6px 8px); }
+.sdk-notes { position: absolute; inset: 4%; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); place-items: center; font: 600 max(2.7cqw, 8px) / 1 var(--police-texte); color: var(--texte-corps-papier); }
+.sdk-notes .sdk-note--meme { color: var(--encre); background: #F2D98C; border-radius: 2px; }
+.sdk-grille--masquee .sdk-chiffre, .sdk-grille--masquee .sdk-notes { visibility: hidden; }
+
+.sdk-voile { position: absolute; inset: 0 0 auto; aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--e-3); padding: var(--e-4); text-align: center; background: rgba(28, 47, 68, .94); border: 4px solid var(--encre); z-index: 3; }
+.sdk-voile[hidden] { display: none; }
+.sdk-voile__titre { margin: 0; font: 400 clamp(26px, 6vw, 40px) / 1.1 var(--monde-police); }
+.sdk-voile__texte { margin: 0; max-width: 34ch; color: var(--monde-texte-doux); }
+.sdk-message { margin: var(--e-4) 0 0; min-height: 1.5em; text-align: center; font-weight: 600; }
+
+.sdk-commandes { display: flex; flex-direction: column; gap: var(--e-4); }
+.sdk-pave { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--e-2); }
+.sdk-touche { position: relative; min-height: 64px; padding: 0; background: var(--parchemin); color: var(--encre); border: var(--trait); border-radius: var(--rayon-touche); box-shadow: var(--epaisseur-petite); cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: transform var(--d-appui) var(--ease-out), box-shadow var(--d-appui) var(--ease-out); }
+.sdk-touche:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--noir); }
+.sdk-touche__chiffre { font: 700 28px / 1 var(--police-texte); }
+.sdk-touche__reste { position: absolute; right: 8px; bottom: 5px; font: 600 13px / 1 var(--police-texte); color: var(--texte-corps-papier); }
+.sdk-touche--finie { background: var(--papier-ombre); }
+.sdk-outils { display: flex; flex-wrap: wrap; gap: var(--e-2); }
+.sdk-outils .key { flex: 1 1 88px; padding: 0 10px; }
+.sdk-bascule[aria-pressed="true"] { background: var(--bouton-dor); box-shadow: inset 0 0 0 3px var(--encre); }
+.sdk-aide, .sdk-sauvegarde { margin: 0; font-size: var(--t-14); color: var(--monde-texte-doux); }
+.sdk-sauvegarde[data-mode="hors"] { color: var(--erreur-sur-sombre); font-weight: 600; }
+
+/* Fin */
+.sdk-fin { align-items: center; text-align: center; padding-top: var(--e-6); }
+.sdk-fin__score { margin: 0; font-size: var(--t-20); }
+.sdk-fin__nombre { font: 400 clamp(72px, 18vw, 128px) / 1 var(--monde-police); color: var(--bouton-dor); }
+.sdk-fin__details { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--e-3); width: min(100%, 560px); margin: 0; }
+.sdk-fin__details div { display: flex; flex-direction: column-reverse; padding: var(--e-3) var(--e-2); background: var(--monde-surface); border: 2px solid var(--monde-bord); border-radius: var(--rayon-champ); }
+.sdk-fin__details dt { font-size: var(--t-14); color: var(--monde-texte-doux); }
+.sdk-fin__details dd { margin: 0; font-weight: 600; font-size: var(--t-20); font-variant-numeric: tabular-nums; }
+.sdk-fin__note { margin: 0; color: var(--monde-texte-doux); }
+.sdk-fin .sdk-actions { justify-content: center; }
+
+/* Classement */
+.sdk-filtres { display: flex; flex-wrap: wrap; gap: var(--e-2); }
+.sdk-filtre { min-height: 44px; padding: 0 18px; background: transparent; color: var(--monde-texte); border: 2px solid var(--monde-bord); border-radius: var(--rayon-touche); font-weight: 600; cursor: pointer; }
+.sdk-filtre[aria-pressed="true"] { background: var(--bouton-dor); color: var(--encre); border-color: var(--encre); }
+.sdk-moi { margin: 0; font-weight: 600; font-size: 18px; }
+.sdk-tableau[aria-busy="true"] { opacity: .6; }
+.sdk-defile { overflow-x: auto; background: var(--parchemin); color: var(--encre); border: var(--trait); }
+.sdk-defile table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.sdk-defile thead tr { background: var(--encre); color: var(--parchemin); }
+.sdk-defile th, .sdk-defile td { padding: 10px 14px; text-align: right; white-space: nowrap; }
+.sdk-defile th:first-child, .sdk-defile td:first-child, .sdk-defile .sdk-col-joueur { text-align: left; }
+.sdk-defile tbody tr { border-top: 2px solid var(--papier-ombre); }
+.sdk-defile tbody th { font-weight: 600; }
+.sdk-defile .sdk-ligne--moi { background: #F7D97E; }
+.sdk-points { font-weight: 700; }
+.sdk-rang { display: inline-grid; place-items: center; min-width: 34px; height: 30px; padding: 0 6px; font-weight: 700; }
+.sdk-rang--1 { background: var(--bouton-dor); border: 2px solid var(--encre); }
+.sdk-rang--2 { background: #D9D9D2; border: 2px solid var(--encre); }
+.sdk-rang--3 { background: #D9A066; border: 2px solid var(--encre); }
+.sdk-toi { margin-left: 8px; padding: 1px 8px; background: var(--encre); color: var(--parchemin); font-size: 13px; border-radius: 4px; }
+.sdk-rien { color: var(--texte-doux-papier); font-size: var(--t-14); }
+.sdk-vide { margin: 0 0 var(--e-3); padding: var(--e-5); background: var(--monde-surface); border: 2px dashed var(--monde-bord); border-radius: var(--rayon-champ); }
+.sdk-pages { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-3); }
+
+.sdk-dialogue { max-width: 440px; }
+.sdk-dialogue__titre { margin: 0; font-size: var(--t-26); line-height: 1.2; }
+.sdk-dialogue p { margin: 0; }
+
+@media (max-width: 860px) {
+  .sdk-table { grid-template-columns: minmax(0, 560px); gap: var(--e-3); }
+  .sdk-message { margin-top: var(--e-3); }
+  .sdk-pave { grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 4px; }
+  .sdk-touche { min-height: 56px; border-width: 2px; border-radius: 6px; }
+  .sdk-touche__chiffre { display: block; font-size: 24px; margin-bottom: 12px; }
+  .sdk-touche__reste { left: 0; right: 0; text-align: center; font-size: 12px; }
+}
+@media (max-width: 560px) {
+  .sdk-ecran { gap: var(--e-3); }
+  .sdk-hud { gap: var(--e-2) var(--e-4); }
+  .sdk-niveau { font-size: var(--t-20); }
+  .sdk-fin__details { grid-template-columns: 1fr 1fr; }
+  .sdk-defile th, .sdk-defile td { padding: 10px 8px; }
+  .sdk-outils .key { flex: 1 1 80px; font-size: 14px; padding: 0 6px; }
+}
+@media (prefers-reduced-motion: reduce) { .sdk-touche { transition: none; } }
