@@ -13,6 +13,11 @@
   const CLE_PARTIE = 'granGames:puzzle:partie';
   const CLE_RECORDS = 'granGames:puzzle:records';
   const CLE_CHOIX = 'granGames:puzzle:choix';
+  const CLE_COOP = 'granGames:puzzle:coop:'; // + graine, image, taille : copie locale d'un puzzle à plusieurs
+  const MAX_COOP = 5;
+  const VEILLE_MS = 180000; // trou d'horloge : l'ordinateur dormait, ce temps ne compte pas
+  const COPIE_MS = 4000;
+  const MAX_ENVOI = 190 * 1024; // le serveur coupe la connexion au-delà de 200 Ko
   const COULEURS = ['#F2B630', '#F28AA6', '#8FD14F', '#7FB2FF', '#FF9A5C', '#C9A2F2', '#5FD6C4', '#EFE8CC'];
 
   let racine = null;
@@ -34,6 +39,7 @@
     geste: null, envoi: 0, envoiTimer: 0, enAttente: null, syncAt: 0, syncTimer: 0, syncEnVol: false,
     // partie
     etat: null, plateau: null, ui: {}, temps: 0, depuis: 0, tic: 0, sauveTimer: 0, sauveEchec: false, agrandi: false,
+    copieTimer: 0, aCharger: null, douteux: false, ticVu: 0,
   });
 
   /* ---------- Utilitaires ---------- */
@@ -97,7 +103,7 @@
     };
     dlg.addEventListener('close', () => { if (dlgResolve) { const r = dlgResolve; dlgResolve = null; r(dlgResultat); } });
   }
-  const garde = () => dlg.demander('Quitter le puzzle ?', 'Le puzzle est en cours. Si tu pars maintenant, tu pourras revenir pendant 2 minutes.', 'Rester', 'Quitter');
+  const garde = () => dlg.demander('Quitter le puzzle ?', 'Tu pourras revenir dans la salle pendant 2 minutes. Une copie du puzzle reste dans ton navigateur : tu pourras aussi le reprendre plus tard dans une nouvelle salle.', 'Rester', 'Quitter');
   function majGarde() { granRouter.setLeaveGuard(enPartieMulti() ? garde : null); }
 
   /* ---------- Choix de l'image et de la taille ---------- */
@@ -124,7 +130,7 @@
       images.forEach((i) => { i.input.checked = i.id === v.image; });
       tailles.forEach((t) => { t.input.checked = t.id === v.taille; t.n.textContent = `${nbPieces(v.image, t.id)} pièces`; });
       const r = recordDe(v.image, v.taille);
-      conseil.textContent = nbPieces(v.image, v.taille) < 900 ? '' : `Un puzzle de plusieurs séances, plus confortable sur un grand écran.${salle ? ' À plusieurs, il n’est pas sauvegardé : il est perdu si tout le monde quitte la salle plus de 2 minutes.' : ''}`;
+      conseil.textContent = nbPieces(v.image, v.taille) < 900 ? '' : `Un puzzle de plusieurs séances, plus confortable sur un grand écran.${salle ? ' Chaque joueur en garde une copie dans son navigateur, pour le reprendre un autre jour.' : ''}`;
       record.textContent = r ? `Ton meilleur temps en solo sur ce puzzle : ${duree(r * 1000)}.` : '';
     }
     peindre();
@@ -152,6 +158,12 @@
         el('p', {}, el('strong', {}, G.image(save.etat.plan.image).nom), `, ${save.etat.plan.n} pièces, fait à ${fait} %.`),
         bouton('key--sombre', 'Reprendre mon puzzle', () => lancerSolo(save))));
     }
+    const coop = salle ? null : lireCopies()[0];
+    if (coop) {
+      blocs.push(el('section', { class: 'pz-carton pz-reprise' },
+        el('p', {}, 'À plusieurs : ', el('strong', {}, G.image(coop.etat.plan.image).nom), `, ${resumeCopie(coop)}.`),
+        bouton('key--sombre', 'Rouvrir une salle', () => { afficherEntree(null, { focus: true, aCharger: coop.cle }); })));
+    }
     const sel = selecteur({ valeur: choix, onChange: (v) => { choix = v; ecrire(CLE_CHOIX, v); } });
     async function seul() {
       if (lireSauvegarde() && !(await dlg.demander('Commencer un autre puzzle ?', 'Ton puzzle en cours sera effacé.', 'Annuler', 'Commencer'))) return;
@@ -173,7 +185,7 @@
   function fermerPlateau() {
     if (!S) return;
     montage += 1; // un chargement d'image encore en cours n'ouvrira plus rien
-    clearInterval(S.tic); S.tic = 0;
+    clearInterval(S.tic); S.tic = 0; S.ticVu = 0;
     clearTimeout(S.envoiTimer); S.envoiTimer = 0;
     if (S.plateau) { S.plateau.detruire(); S.plateau = null; }
     document.body.classList.remove('pz-plein');
@@ -294,8 +306,18 @@
       }));
     }
   }
-  const tempsEcoule = () => S.temps + (S.depuis ? Date.now() - S.depuis : 0);
-  function majTemps() { if (S.ui.temps) S.ui.temps.textContent = duree(tempsEcoule()); }
+  function tempsEcoule() {
+    if (!S.depuis) return S.temps;
+    const now = Date.now();
+    const fin = S.ticVu && now - S.ticVu > VEILLE_MS ? S.ticVu : now; // réveil : le compteur n'est pas encore recalé
+    return S.temps + Math.max(0, fin - S.depuis);
+  }
+  function majTemps() {
+    const now = Date.now();
+    if (S.ticVu && S.depuis && now - S.ticVu > VEILLE_MS) S.depuis = Math.min(now, S.depuis + now - S.ticVu);
+    S.ticVu = now;
+    if (S.ui.temps) S.ui.temps.textContent = duree(tempsEcoule());
+  }
 
   function peutJouer(id) {
     if (!S.etat || S.etat.fini) return false;
@@ -327,8 +349,10 @@
   async function sortirDuJeu() {
     if (!multi()) { sauver(); pauser(); afficherMenu(); return; }
     if (!estHote()) { quitterSalle(); return; }
-    if (S.st.phase === 'play' && !(await dlg.demander('Changer de puzzle ?', 'Le puzzle en cours sera perdu pour toute la salle.', 'Continuer', 'Changer'))) return;
-    if (S && S.code) socket.emit('pz:lobby', {});
+    if (S.st.phase === 'play' && !(await dlg.demander('Changer de puzzle ?', 'La partie s’arrête pour toute la salle. Tu pourras la reprendre plus tard depuis le salon.', 'Continuer', 'Changer'))) return;
+    if (!S || !S.code) return;
+    copier();
+    socket.emit('pz:lobby', {});
   }
   function panneauFin(titre, lignes, actions) {
     const u = S.ui;
@@ -337,7 +361,7 @@
     u.modele.hidden = true;
     u.outils.hidden = true;
     u.fin.hidden = false;
-    u.fin.replaceChildren(el('h2', { class: 'pz-fin__titre', id: 'pz-fin-titre', tabindex: -1 }, titre), ...lignes, el('div', { class: 'pz-actions' }, actions));
+    u.fin.replaceChildren(el('h2', { class: 'pz-fin__titre', id: 'pz-fin-titre', tabindex: -1 }, titre), ...lignes.filter(Boolean), el('div', { class: 'pz-actions' }, actions));
     u.fin.querySelector('h2').focus();
   }
 
@@ -389,6 +413,8 @@
     const { username } = S;
     fermerPlateau();
     clearBusy();
+    copier();
+    clearTimeout(S.copieTimer);
     clearTimeout(S.syncTimer);
     S = nouvelEtat();
     S.username = username;
@@ -396,17 +422,18 @@
     statut.hidden = true;
     afficherEntree(code, opts);
   }
-  function afficherEntree(code, { message = '', focus = false } = {}) {
+  function afficherEntree(code, { message = '', focus = false, aCharger = null } = {}) {
     fermerPlateau();
     S.ecran = 'entree';
+    S.aCharger = aCharger;
     const holder = el('div');
     vue.replaceChildren(el('div', { class: 'pz-ecran' }, holder, el('div', { class: 'pz-actions pz-centre' }, bouton('key--fantome', 'Jouer seul', () => { entree = null; clearBusy(); afficherMenu(); }))));
     entree = granSalle.mount(holder, {
       prefix: P, titre: 'Puzzle à plusieurs', jeuLabel: 'Puzzle',
       intro: 'Une seule table, jusqu’à 8 joueurs. Chacun déplace ses pièces, tout le monde les voit bouger.',
       onCreate: (u) => { S.username = u; occuper(); socket.emit('pz:create', { username: u }); },
-      onJoin: (c, u) => { S.username = u; occuper(); socket.emit('pz:join', { code: c, username: u }); },
-      onResume: (e) => { S.username = e.username || S.username; occuper(); socket.emit('pz:resume', { code: e.code, token: e.token }); },
+      onJoin: (c, u) => { S.aCharger = null; S.username = u; occuper(); socket.emit('pz:join', { code: c, username: u }); },
+      onResume: (e) => { S.aCharger = null; S.username = e.username || S.username; occuper(); socket.emit('pz:resume', { code: e.code, token: e.token }); },
       onForget: () => {},
     });
     if (code) entree.setCode(code);
@@ -455,6 +482,8 @@
     const u = S.ui;
     const hote = estHote();
     u.liste = el('ul', { class: 'pz-joueurs' });
+    u.copies = el('section', { class: 'pz-copies', 'aria-labelledby': 'pz-copies-titre' });
+    peindreCopies();
     u.sel = selecteur({ valeur: S.st.config, fige: !hote, salle: true, onChange: (v) => { choix = v; ecrire(CLE_CHOIX, v); socket.emit('pz:config', v); } });
     monter(el('div', { class: 'pz-ecran' },
       el('h1', { class: 'pz-titre pz-titre--salon' }, 'Puzzle à plusieurs'),
@@ -463,6 +492,7 @@
         el('p', { class: 'pz-code', 'aria-label': `Code de la salle : ${S.code.split('').join(' ')}` }, S.code),
         bouton('key--secondaire key--compact', 'Copier le lien', copierLien)),
       el('section', { 'aria-labelledby': 'pz-autour' }, el('h2', { class: 'pz-sous-titre', id: 'pz-autour' }, 'Autour de la table'), u.liste),
+      u.copies,
       u.sel.noeud,
       hote ? el('p', { class: 'pz-aide' }, 'Tu peux commencer seul : les autres arriveront en cours de route avec le code.')
         : el('p', { class: 'pz-aide', role: 'status' }, 'L’hôte choisit l’image et lance le puzzle.'),
@@ -470,6 +500,27 @@
         hote ? bouton('key--principal', 'Commencer le puzzle', () => socket.emit('pz:start', {})) : null,
         bouton('key--fantome', 'Quitter la salle', quitterSalle))), focus);
     majSalon();
+  }
+  // Puzzles commencés à plusieurs, gardés dans ce navigateur. Seul l'hôte peut en reprendre un.
+  function peindreCopies() {
+    const copies = lireCopies();
+    S.ui.copies.hidden = !copies.length;
+    S.ui.copies.replaceChildren(
+      el('h2', { class: 'pz-sous-titre', id: 'pz-copies-titre', tabindex: -1 }, 'Reprendre un puzzle commencé'),
+      el('p', { class: 'pz-aide pz-copies__aide' }, `Gardés dans ce navigateur (${MAX_COOP} au plus). Chaque joueur a sa copie : celui dont la copie est la plus avancée crée la salle et la reprend.`),
+      el('ul', { class: 'pz-copies__liste' }, copies.map((c) => {
+        const { nom } = G.image(c.etat.plan.image);
+        return el('li', { class: 'pz-copie' },
+          el('img', { class: 'pz-copie__vue', src: urlVignette(c.etat.plan.image), alt: '', width: 96, height: 54 }),
+          el('p', { class: 'pz-copie__texte' }, el('strong', {}, nom), `, ${resumeCopie(c)}`),
+          el('div', { class: 'pz-copie__actions' },
+            estHote() ? bouton('key--principal key--compact', 'Reprendre', () => reprendreCopie(c.cle), { 'aria-label': `Reprendre ${nom}` }) : null,
+            bouton('key--fantome key--compact', 'Effacer', async () => {
+              if (!(await dlg.demander('Effacer ce puzzle ?', `${nom} sera effacé de ton navigateur. Les copies des autres joueurs ne changent pas.`, 'Garder', 'Effacer'))) return;
+              effacer(c.cle);
+              if (S && S.ecran === 'salon' && S.ui.copies) { peindreCopies(); const h = S.ui.copies.querySelector('h2'); if (!S.ui.copies.hidden) h.focus(); }
+            }, { 'aria-label': `Effacer ${nom}` })));
+      })));
   }
   function majSalon() {
     const u = S.ui;
@@ -564,14 +615,87 @@
     return false;
   }
 
+  /* ---------- Salle : copies locales (reprise un autre jour) ---------- */
+  // Assemblages par pseudo, séance en cours et séances d'avant une reprise.
+  function comptes() {
+    const m = new Map();
+    [...S.st.anciens, ...Object.values(S.st.contribs)].forEach((c) => m.set(c.username, (m.get(c.username) || 0) + c.n));
+    return [...m].map(([username, n]) => ({ username, n })).sort((a, b) => b.n - a.n);
+  }
+  // Image et taille dans la clé : une partie d'une autre salle avec la même graine ne touche jamais cette copie.
+  const cleCopie = (etat) => `${CLE_COOP}${etat.graine}-${etat.plan.image}-${etat.plan.taille}`;
+  function lireCopie(cle) {
+    const o = lire(cle);
+    const etat = o && G.restaurer(o);
+    if (!etat || etat.fini || cleCopie(etat) !== cle) return null;
+    return {
+      cle, etat,
+      temps: Number.isFinite(o.temps) && o.temps > 0 ? o.temps : 0,
+      maj: Number.isFinite(o.maj) ? o.maj : 0,
+      contribs: Array.isArray(o.contribs) ? o.contribs : [],
+    };
+  }
+  function clesCopies() {
+    try { return Object.keys(localStorage).filter((k) => k.startsWith(CLE_COOP)); } catch { return []; }
+  }
+  // Copies lisibles, de la plus récente à la plus ancienne.
+  function lireCopies() {
+    return clesCopies().map((k) => lireCopie(k)).filter(Boolean).sort((a, b) => b.maj - a.maj);
+  }
+  function resumeCopie(c) {
+    const { joints, plan } = c.etat;
+    const quand = c.maj ? new Date(c.maj).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) : '';
+    return `${joints} pièces emboîtées sur ${plan.n}${quand ? `, le ${quand}` : ''}`;
+  }
+  function planifierCopie() { if (!S.copieTimer) S.copieTimer = setTimeout(copier, COPIE_MS); }
+  function copier() {
+    clearTimeout(S.copieTimer); S.copieTimer = 0;
+    if (!enPartieMulti() || !S.etat || S.etat.fini || S.douteux || !S.etat.joints) return;
+    const joue = !!S.st.contribs[S.you] || estHote();
+    const cle = cleCopie(S.etat);
+    const avant = lireCopie(cle);
+    if (avant && avant.etat.joints > S.etat.joints) return; // une copie plus avancée (autre séance) : on la garde
+    // Simple visiteur : il peut garder une première copie, jamais toucher à celles qu'il a déjà.
+    if (!joue && (avant || !Object.keys(S.st.contribs).length || lireCopies().length >= MAX_COOP)) return;
+    const ok = ecrire(cle, { ...G.exporter(S.etat), temps: tempsEcoule(), maj: Date.now(), contribs: comptes() });
+    if (!ok) {
+      if (!S.sauveEchec) granUI.toast('Ton navigateur refuse la sauvegarde : compte sur la copie des autres joueurs.', { type: 'erreur' });
+      S.sauveEchec = true;
+      return;
+    }
+    if (!avant) faireDeLaPlace(cle);
+  }
+  // Au-delà de MAX_COOP copies, la moins avancée des autres part ; une petite partie ne chasse jamais un grand puzzle.
+  function faireDeLaPlace(cle) {
+    const copies = lireCopies();
+    if (copies.length <= MAX_COOP) return;
+    const grand = (c) => c.etat.plan.n > G.PETIT;
+    const moi = copies.find((c) => c.cle === cle);
+    const autres = copies.filter((c) => c.cle !== cle && (grand(moi) || !grand(c))).sort((a, b) => a.etat.joints - b.etat.joints);
+    if (!autres.length) { effacer(cle); return; }
+    effacer(autres[0].cle);
+    if (grand(autres[0])) granUI.toast(`Trop de puzzles gardés : la copie la moins avancée (${G.image(autres[0].etat.plan.image).nom}) a été effacée.`, { type: 'info', duree: 8000 });
+  }
+  function reprendreCopie(cle) {
+    const c = lireCopie(cle);
+    if (!c) { granUI.toast('Cette sauvegarde n’existe plus.', { type: 'erreur' }); if (S.ecran === 'salon') peindreCopies(); return; }
+    const envoi = { puzzle: G.exporter(c.etat), elapsedMs: c.temps, contribs: c.contribs };
+    if (JSON.stringify(envoi).length > MAX_ENVOI) { granUI.toast('Cette sauvegarde est trop lourde pour être envoyée.', { type: 'erreur' }); return; }
+    socket.timeout(ACK_MS * 2).emit('pz:load', envoi, (err) => { if (err && S && S.ecran === 'salon') granUI.toast('Le serveur ne répond pas. Réessaie dans un instant.', { type: 'erreur' }); });
+  }
+
   /* ---------- Salle : état ---------- */
   async function appliquerEtat(st, { focus = true } = {}) {
     const avant = S.st ? S.st.phase : null;
+    if (st.phase === 'lobby') copier(); // l'hôte arrête la partie (ou le serveur la ferme) : dernière copie
     S.syncEnVol = false;
+    S.douteux = false;
+    S.ticVu = 0;
     clearTimeout(S.syncTimer); S.syncTimer = 0; // cet état répond à toute demande en attente
     S.st = st;
     S.rev = Number.isInteger(st.rev) ? st.rev : 0;
     if (!st.contribs) st.contribs = {};
+    if (!Array.isArray(st.anciens)) st.anciens = [];
     majGarde();
     if (st.phase === 'lobby' || !st.puzzle) {
       S.tenus = new Map();
@@ -583,8 +707,9 @@
     S.tenus = new Map((st.held || []).filter(([, pid]) => pid !== S.you).map(([id, pid]) => [id, { pid, at: Date.now(), depuis: Date.now() }]));
     S.temps = Number.isFinite(st.elapsedMs) ? st.elapsedMs : 0;
     S.depuis = st.phase === 'play' ? Date.now() : 0;
+    if (st.phase === 'done' && st.contribs[S.you]) effacer(cleCopie(etat));
     const meme = S.ecran === 'jeu' && S.etat && S.etat.graine === etat.graine && S.etat.plan.image === etat.plan.image && S.etat.plan.taille === etat.plan.taille;
-    if (meme && !S.plateau) { S.etat = etat; return; } // l'image charge encore : ouvrirPlateau prendra cet état
+    if (meme && !S.plateau) { S.etat = etat; planifierCopie(); return; } // l'image charge encore : ouvrirPlateau prendra cet état
     if (meme) {
       // Geste en cours : on garde la pièce sous la main si elle existe toujours.
       const prise = S.plateau.prise();
@@ -595,10 +720,12 @@
       verifierPrise();
       S.plateau.setEtat(etat);
       majHud(); majTemps();
+      planifierCopie();
       if (st.phase === 'done') finMulti(avant === 'play');
       return;
     }
     S.etat = etat;
+    planifierCopie();
     await ouvrirTable();
   }
   async function ouvrirTable() {
@@ -614,10 +741,12 @@
     majTemps();
     S.plateau.feter();
     const contribs = Object.values(S.st.contribs).sort((a, b) => b.n - a.n);
+    const avant = S.st.anciens.map((c) => `${c.username} ${c.n}`).join(', ');
     const hote = estHote();
     panneauFin('Puzzle terminé',
       [el('p', {}, `${G.image(plan.image).nom}, ${plan.n} pièces en ${duree(S.temps)}.`),
-        el('ul', { class: 'pz-fin__contribs' }, contribs.map((c) => el('li', {}, el('span', {}, c.username), el('span', {}, `${c.n} pièce${c.n > 1 ? 's' : ''}`))))],
+        el('ul', { class: 'pz-fin__contribs' }, contribs.map((c) => el('li', {}, el('span', {}, c.username), el('span', {}, `${c.n} pièce${c.n > 1 ? 's' : ''}`)))),
+        avant ? el('p', { class: 'pz-fin__note' }, `Avant la reprise, d’après la sauvegarde : ${avant}.`) : null],
       hote ? [bouton('key--principal', 'Un autre puzzle', () => socket.emit('pz:lobby', {})), bouton('key--secondaire', 'Quitter la salle', quitterSalle)]
         : [el('p', { class: 'pz-fin__note', role: 'status' }, 'L’hôte peut lancer un autre puzzle.'), bouton('key--secondaire', 'Quitter la salle', quitterSalle)]);
     if (vientDeFinir) annoncer('Puzzle terminé.');
@@ -656,9 +785,12 @@
       if (d.resumed && S.auto) granUI.toast(`Tu es de retour dans la salle ${d.code}`, { type: 'succes' });
       S.auto = false;
       perdreGeste();
+      const { aCharger } = S;
+      S.aCharger = null;
       appliquerEtat(d.state || { phase: 'lobby', config: choix, contribs: {}, rev: 0 });
       // Nouvelle salle : on part du puzzle choisi au menu.
-      if (neuf && estHote() && S.players.length === 1 && S.st.phase === 'lobby' && (S.st.config.image !== choix.image || S.st.config.taille !== choix.taille)) socket.emit('pz:config', choix);
+      if (neuf && aCharger !== null && estHote() && S.st.phase === 'lobby') reprendreCopie(aCharger);
+      else if (neuf && estHote() && S.players.length === 1 && S.st.phase === 'lobby' && (S.st.config.image !== choix.image || S.st.config.taille !== choix.taille)) socket.emit('pz:config', choix);
     },
     'pz:room': (d) => {
       if (!S.code) return;
@@ -701,12 +833,14 @@
     'pz:drop': (d) => {
       if (!enJeuMulti()) return;
       if (!suivreRev(d.rev)) return;
-      if (!G.appliquer(S.etat, d)) { demanderSync(); return; }
+      if (!G.appliquer(S.etat, d)) { S.douteux = true; demanderSync(); return; }
       S.tenus.delete(d.id);
       (d.absorbes || []).forEach((id) => S.tenus.delete(id));
       if (d.joints) S.st.contribs[d.pid] = { username: nomDe(d.pid), n: d.n };
+      planifierCopie();
       verifierPrise();
-      if (S.etat.joints !== d.total) demanderSync();
+      if (S.etat.joints !== d.total) { S.douteux = true; demanderSync(); }
+      if (S.etat.fini && S.st.contribs[S.you]) effacer(cleCopie(S.etat));
       if (S.plateau) S.plateau.majGroupes();
       if (d.joints && d.pid === S.you) annoncer(`Emboîté. ${S.etat.joints} sur ${S.etat.plan.n}.`);
       majHud();
@@ -741,6 +875,8 @@
     },
     disconnect: () => {
       if (!S.code) return;
+      copier();
+      pauser(); // le temps reprend avec l'état du serveur
       if (enPartieMulti()) granReprise.touch(P, GRACE_MS);
       perdreGeste();
       S.tenus = new Map();
@@ -749,7 +885,7 @@
       statut.hidden = false;
     },
   };
-  const surPagehide = () => { if (!S) return; if (enPartieMulti()) granReprise.touch(P, GRACE_MS); else sauver(); };
+  const surPagehide = () => { if (!S) return; if (enPartieMulti()) { copier(); granReprise.touch(P, GRACE_MS); } else sauver(); };
   const surVisibilite = () => {
     if (!S || multi() || S.ecran !== 'jeu' || !S.plateau || S.etat.fini) return;
     if (document.hidden) { pauser(); sauver(); } else if (!S.depuis) S.depuis = Date.now();
@@ -810,6 +946,8 @@
       clearBusy();
       clearTimeout(S.syncTimer);
       sauver();
+      copier();
+      clearTimeout(S.copieTimer);
       if (!S.code && S.demande) attendreTardif();
       if (S.code && !S.replaced) {
         const enCours = enPartieMulti();

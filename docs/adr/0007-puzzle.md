@@ -30,7 +30,7 @@ flowchart LR
 
 ## Conséquences
 
-- Aucune persistance serveur : un redémarrage de Render, ou tous les joueurs absents plus de 2 minutes, perd la partie coop. Accepté ; à revoir si le 300 pièces est joué à plusieurs sur la durée.
+- Aucune persistance serveur : un redémarrage de Render, ou tous les joueurs absents plus de 2 minutes, ferme la salle ; chaque joueur garde une copie locale (voir « Sauvegarde des parties à plusieurs »).
 - La solution est publique (le décalage final vaut 0) : un script peut finir un puzzle. Sans classement, l'enjeu est nul ; ne pas en ajouter sur ces résultats.
 - Les images viennent de tiers : droits à vérifier avant publication.
 
@@ -43,7 +43,14 @@ flowchart LR
 - **Abus.** Trois grands puzzles par IP (huit par /48), si l'adresse est sûre ; plafond atteint, les grands puzzles sans geste depuis 30 min sont fermés (`closed_idle`). `pz:sync` à 1 / 8 s et 10 s entre deux envois complets (`pz:start`, `pz:tidy`) au-delà de 350 pièces. `watchBacklog` (`lib/connexions.js`, tous les jeux) coupe un client qui ne lit plus ses messages. En solo, le score est recalculé par le serveur d'après l'image et la taille ; en coop, `unverified` si moins de 2 comptes ont posé des pièces.
 - **Score.** Plafond de 6000 pour Puzzle seulement (`MAX_SCORES`), 1000 pour les autres jeux. Vérifié en base : `score` est un entier sans contrainte.
 - **Client.** Atlas 2048 × 2048 sous budget de pixels, découpe par tranches annulable, calque statique pendant un glisser, sauvegarde au dépôt (message si elle échoue), un seul `pz:sync` en vol, avertissement dès 1000 pièces.
-- **Limites acceptées.** Pas de persistance des parties à plusieurs ; images de 735 px de large, soit 8 px par pièce à 5000.
+- **Limites acceptées.** Images de 735 px de large, soit 8 px par pièce à 5000.
+
+## Sauvegarde des parties à plusieurs (ajout du 2026-11-30)
+
+- **Où.** Pas de base : chaque client garde une copie (`localStorage`, `granGames:puzzle:coop:<graine>-<image>-<taille>` : `exporter()`, temps, contributions, date), écrite au plus toutes les 4 s après un dépôt confirmé, à la sortie et à la coupure. Une copie n'est remplacée que par une partie ayant au moins autant d'assemblages. Cinq copies au plus : la moins avancée part, mais une petite partie ne chasse jamais un grand puzzle. Effacée à la fin pour qui a posé une pièce. Un visiteur qui n'a rien posé (et n'est pas l'hôte) peut garder une première copie, jamais remplacer ni chasser une copie existante. Rien n'est copié d'un état douteux.
+- **Reprise.** `pz:load` (hôte, phase `lobby`) passe par le même chemin et les mêmes plafonds que `pz:start`, calculés sur le puzzle reçu. Limiteur avant `restaurer()` ; partie finie refusée ; temps borné à 30 jours.
+- **Confiance.** La copie vient d'un client : position, temps et pseudos ne prouvent rien. Les anciennes contributions (20 au plus, pseudos nettoyés, total borné aux assemblages) servent à l'affichage seulement, jamais au résultat ni au choix des comptes. Le résultat d'une partie chargée est toujours `unverified`.
+- **Limites acceptées.** Deux salles peuvent reprendre la même copie et diverger, ou la finir chacune. Un absent à la fin garde sa copie. Vider le navigateur la perd. Déployer Render avant Netlify (un ancien serveur ignore `pz:load`).
 
 ## Plan et validation
 

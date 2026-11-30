@@ -16,6 +16,8 @@ const MAX_BIG_PER_WIDE = 8;
 // Plafond global atteint : on ferme d'abord les grands puzzles oubliés (jamais avant, on peut laisser une partie ouverte).
 const IDLE_MS = 30 * 60 * 1000;
 const DONE_IDLE_MS = 2 * 60 * 1000;
+const MAX_ELAPSED_MS = 30 * 24 * 3600 * 1000; // temps de jeu d'une sauvegarde
+const MAX_SAVED_HELPERS = 20;
 const TIDY_MS = 2000;
 const BIG_MS = 10000; // entre deux envois complets (lancement, rangement) d'un grand puzzle
 const DEFAULT_CONFIG = { image: G.IMAGES[0].id, taille: "petit" };
@@ -26,6 +28,8 @@ const ERRORS = {
   bad_phase: "Action impossible à cette étape de la partie.",
   too_many_pieces: "Trop de grands puzzles sont en cours sur le serveur. Choisis une taille plus petite.",
   too_many_big: "Trop de grands puzzles sont déjà ouverts depuis ta connexion. Choisis une taille plus petite.",
+  too_soon: "Un grand puzzle vient d'être lancé ici : attends une dizaine de secondes.",
+  bad_save: "Cette sauvegarde est illisible ou déjà terminée.",
   closed_idle: "Ce puzzle a été fermé : personne n'y touchait plus et le serveur manquait de place.",
   rate_limited: "Doucement : réessaie dans un instant.",
 };
@@ -43,7 +47,9 @@ function createPuzzle(io, results, opts = {}) {
       st.config = { ...DEFAULT_CONFIG };
       st.jeu = null; // état de puzzle-logique
       st.held = new Map(); // id de groupe -> { pid, at : dernier mouvement, since : début }
-      st.contribs = Object.create(null); // pid -> { username, n } : assemblages faits
+      st.contribs = Object.create(null); // pid -> { username, n } : assemblages faits pendant cette séance
+      st.anciens = []; // [{ username, n }] d'avant une reprise, déclarés par un client : affichage seulement
+      st.loaded = false; // partie venue d'une sauvegarde de joueur : résultat jamais vérifié
       st.startedAt = 0;
       st.durationMs = 0;
       st.tidyAt = 0;
@@ -83,7 +89,7 @@ function createPuzzle(io, results, opts = {}) {
 
   function view(room) {
     const st = initState(room);
-    const v = { phase: st.phase, config: st.config, contribs: st.contribs, rev: st.rev };
+    const v = { phase: st.phase, config: st.config, contribs: st.contribs, anciens: st.anciens, rev: st.rev };
     if (st.jeu) {
       v.puzzle = G.exporter(st.jeu);
       v.held = [...st.held].map(([id, h]) => [id, h.pid]);
@@ -121,8 +127,10 @@ function createPuzzle(io, results, opts = {}) {
     st.phase = "lobby";
     st.jeu = null;
     st.opener = null;
+    st.loaded = false;
     st.held.clear();
     st.contribs = Object.create(null);
+    st.anciens = [];
   }
   // Ferme les grands puzzles oubliés, du plus ancien au plus récent, jusqu'à avoir la place.
   function reclaim(need) {
@@ -139,13 +147,29 @@ function createPuzzle(io, results, opts = {}) {
       reg.toRoom(r, "error", { code: "closed_idle", message: ERRORS.closed_idle });
     }
   }
-  // Rend un code d'erreur, ou null si la partie est lancée.
-  function start(room, socket) {
+  // Sauvegarde envoyée par un client : { jeu, elapsedMs, anciens } vérifiés, ou null.
+  function parseSave(d) {
+    const jeu = G.restaurer(d.puzzle);
+    if (!jeu || jeu.fini) return null;
+    const elapsedMs = Number.isFinite(d.elapsedMs) ? Math.min(MAX_ELAPSED_MS, Math.max(0, Math.trunc(d.elapsedMs))) : 0;
+    const anciens = [];
+    let left = jeu.joints;
+    for (const c of Array.isArray(d.contribs) ? d.contribs.slice(0, MAX_SAVED_HELPERS) : []) {
+      const username = clean(c && c.username, 20);
+      const n = c && Number.isInteger(c.n) ? Math.min(left, c.n) : 0;
+      if (!username || n < 1) continue;
+      left -= n;
+      anciens.push({ username, n });
+    }
+    return { jeu, elapsedMs, anciens };
+  }
+  // Nouvelle partie, ou reprise de `save`. Rend un code d'erreur, ou null si la partie est lancée.
+  function start(room, socket, save = null) {
     const st = room.state;
-    const { n } = G.plan(st.config.image, st.config.taille);
+    const { n } = save ? save.jeu.plan : G.plan(st.config.image, st.config.taille);
     st.opener = null;
     if (n > G.PETIT) { // les petites tailles passent toujours
-      if (Date.now() - st.bigAt < BIG_MS) return "rate_limited";
+      if (Date.now() - st.bigAt < BIG_MS) return "too_soon";
       const { ip, sure } = requestIp(socket.handshake.headers, socket.handshake.address);
       if (sure) {
         const wide = wideKey(ip);
@@ -157,10 +181,13 @@ function createPuzzle(io, results, opts = {}) {
       if (piecesOuvertes() + n > maxPieces) reclaim(n);
       if (piecesOuvertes() + n > maxPieces) { st.opener = null; return "too_many_pieces"; }
     }
-    st.jeu = G.nouvelle(st.config.image, st.config.taille, crypto.randomInt(G.MAX_GRAINE));
+    st.jeu = save ? save.jeu : G.nouvelle(st.config.image, st.config.taille, crypto.randomInt(G.MAX_GRAINE));
+    if (save) st.config = { image: save.jeu.plan.image, taille: save.jeu.plan.taille };
+    st.loaded = !!save;
     st.held.clear();
     st.contribs = Object.create(null);
-    st.startedAt = Date.now();
+    st.anciens = save ? save.anciens : [];
+    st.startedAt = Date.now() - (save ? save.elapsedMs : 0);
     st.durationMs = 0;
     st.activeAt = Date.now();
     if (big(st)) st.bigAt = st.activeAt;
@@ -175,7 +202,7 @@ function createPuzzle(io, results, opts = {}) {
     st.held.clear();
     if (!results || typeof results.record !== "function") return;
     // Coopératif : une ligne par compte présent qui a emboîté au moins une pièce.
-    const verified = hasDistinctAccounts(room.players.filter((p) => st.contribs[p.pid])); // seul, rien n'empêche un script de tout poser
+    const verified = !st.loaded && hasDistinctAccounts(room.players.filter((p) => st.contribs[p.pid])); // seul, rien n'empêche un script de tout poser
     const seen = new Set();
     const helpers = Object.keys(st.contribs).length;
     for (const p of room.players) {
@@ -245,6 +272,20 @@ function createPuzzle(io, results, opts = {}) {
       if (c.st.phase !== "lobby") return fail("bad_phase");
       if (!c.st.allowHeavy()) return fail("rate_limited");
       const refused = start(c.room, socket);
+      if (refused) return fail(refused);
+      broadcast(c.room);
+    });
+
+    // Reprise d'une partie gardée dans le navigateur de l'hôte.
+    on("pz:load", (data, ack) => {
+      answer(ack, { ok: true }); // reçu : le client sait que ce serveur connaît les reprises
+      const c = hostCtx();
+      if (!c) return;
+      if (c.st.phase !== "lobby") return fail("bad_phase");
+      if (!c.st.allowHeavy()) return fail("rate_limited");
+      const save = parseSave(obj(data));
+      if (!save) return fail("bad_save");
+      const refused = start(c.room, socket, save);
       if (refused) return fail(refused);
       broadcast(c.room);
     });

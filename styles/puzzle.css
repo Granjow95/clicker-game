@@ -119,3 +119,12 @@ body.pz-plein .console { z-index: 0; }
   .pz-image, .pz-taille, .pz-jauge__plein { transition: none; }
   .pz-image:hover, .pz-taille:hover { transform: none !important; }
 }
+
+/* Salon : puzzles commencés à plusieurs */
+.pz-copies[hidden] { display: none; }
+.pz-copies__liste { display: grid; gap: var(--e-3); margin: 0; padding: 0; list-style: none; }
+.pz-copie { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-3) var(--e-4); padding: var(--e-3) var(--e-4); background: var(--monde-surface); border: 2px solid var(--monde-bord); border-radius: var(--rayon-touche); }
+.pz-copie__vue { width: 96px; height: 54px; object-fit: cover; border-radius: 4px; }
+.pz-copie__texte { flex: 1 1 220px; margin: 0; }
+.pz-copie__actions { display: flex; flex-wrap: wrap; gap: var(--e-2); }
+.pz-copies__aide { margin-bottom: var(--e-3); }

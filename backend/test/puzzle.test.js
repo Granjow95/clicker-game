@@ -366,6 +366,9 @@ test("pz : total de pièces du serveur plafonné, la place se libère au retour 
   await once(y.b, "pz:state");
   y.a.emit("pz:start", {});
   assert.equal((await once(y.a, "pz:error")).code, "rate_limited", "lancements limités par salle");
+  y.st.allowHeavy = () => true;
+  await wait(1500); // 2 actions d'hôte par seconde
+  assert.equal(await errorOf(y.a, "pz:start", {}), "too_soon", "dix secondes entre deux grands puzzles");
 });
 
 test("pz : plafond atteint, les grands puzzles oubliés sont fermés ; trois au plus par connexion", async () => {
@@ -399,6 +402,73 @@ test("pz : plafond atteint, les grands puzzles oubliés sont fermés ; trois au 
   for (let i = 0; i < 3; i += 1) assert.equal((await lancer("expert")).rep, "play");
   assert.equal((await lancer("expert")).rep, "too_many_big");
   assert.equal((await lancer("geant")).rep, "play");
+});
+
+test("pz : reprise d'une sauvegarde : état, temps et contributions retrouvés, résultat non vérifié", async () => {
+  const U1 = "44444444-4444-4444-8444-444444444444";
+  const U2 = "55555555-5555-4555-8555-555555555555";
+  const e = G.nouvelle("jardin", "mini", 77);
+  for (let i = 0; i < 18; i += 1) G.deposer(e, e.groupeDe[i], 0, 0);
+  G.deposer(e, 19, 200, 100); G.deposer(e, 20, 200, 100);
+  const puzzle = JSON.parse(JSON.stringify(G.exporter(e)));
+  const { a, b, st } = await table({ lance: false, uids: [U1, U2] });
+  assert.equal(await errorOf(b, "pz:load", { puzzle }), "not_host");
+  const arrive = once(b, "pz:state");
+  a.emit("pz:load", { puzzle, elapsedMs: 90000, contribs: [{ username: "Alice", n: 10 }, { username: "Zoé", n: 5 }, { username: "<b>", n: 99 }, { username: "", n: 3 }, null, { username: "Max", n: -4 }] });
+  const s = await arrive;
+  assert.equal(s.phase, "play");
+  assert.deepEqual(s.config, { image: "jardin", taille: "mini" });
+  assert.deepEqual(s.puzzle, puzzle);
+  assert.ok(s.elapsedMs >= 90000 && s.elapsedMs < 95000);
+  assert.deepEqual(s.contribs, {});
+  assert.deepEqual(s.anciens, [{ username: "Alice", n: 10 }, { username: "Zoé", n: 5 }, { username: "b", n: 4 }], "jamais plus que les pièces emboîtées");
+  assert.equal(await errorOf(a, "pz:load", { puzzle }), "bad_phase");
+  // Les comptes d'avant restent à part : seule la séance compte dans le résultat.
+  recorded.length = 0;
+  const d = once(b, "pz:drop");
+  await ask(a, "pz:grab", { piece: 18 }); await ask(a, "pz:drop", { id: 18, dx: 0, dy: 0 });
+  assert.equal((await d).n, 1);
+  await ask(b, "pz:grab", { piece: 20 }); await ask(b, "pz:drop", { id: 20, dx: 0, dy: 0 });
+  await wait(30);
+  assert.equal(st.phase, "done");
+  assert.deepEqual(recorded.map((r) => [r.userId, r.meta.unverified]), [[U1, true], [U2, true]]);
+  assert.deepEqual(recorded.map((r) => [r.meta.assemblages, r.meta.players]), [[1, 2], [1, 2]]);
+});
+
+test("pz : sauvegardes trafiquées refusées, plafonds et temps bornés, la partie suivante redevient normale", async () => {
+  const e = G.nouvelle("jardin", "mini", 78);
+  const bon = JSON.parse(JSON.stringify(G.exporter(e)));
+  const fini = G.nouvelle("jardin", "mini", 78);
+  for (let i = 0; i < fini.plan.n; i += 1) G.deposer(fini, fini.groupeDe[i], 0, 0);
+  const t = await table({ lance: false });
+  const mauvais = [null, 1, {}, { puzzle: null }, { puzzle: { ...bon, image: "x" } }, { puzzle: { ...bon, groupes: bon.groupes.slice(1) } }, { puzzle: { ...bon, groupes: [...bon.groupes, ...bon.groupes] } },
+    { puzzle: { ...bon, graine: -1 } }, { puzzle: JSON.parse(JSON.stringify(G.exporter(fini))) }, { puzzle: { ...bon, groupes: "x".repeat(1000) } }];
+  for (const d of mauvais) {
+    t.st.allowHeavy = () => true; // le limiteur est testé plus bas
+    await wait(510); // 2 actions d'hôte par seconde
+    assert.equal(await errorOf(t.a, "pz:load", d), "bad_save", JSON.stringify(d).slice(0, 60));
+  }
+  await wait(2000);
+  t.st.allowHeavy = () => false;
+  assert.equal(await errorOf(t.a, "pz:load", { puzzle: bon }), "rate_limited");
+  t.st.allowHeavy = () => true;
+  const s = once(t.b, "pz:state");
+  t.a.emit("pz:load", { puzzle: bon, elapsedMs: 1e18, contribs: "x" });
+  assert.ok((await s).elapsedMs <= 30 * 24 * 3600 * 1000 + 1000);
+  assert.equal(t.st.loaded, true);
+  t.a.emit("pz:lobby", {}); await once(t.b, "pz:state");
+  t.a.emit("pz:start", {}); await once(t.b, "pz:state");
+  assert.equal(t.st.loaded, false);
+  // Une sauvegarde compte dans le plafond de pièces comme une partie neuve.
+  for (const r of game.reg._rooms.values()) if (r.state.phase !== "lobby") r.state.jeu = null;
+  const grand = JSON.parse(JSON.stringify(G.exporter(G.nouvelle("duel", "legende", 5))));
+  const x = await table({ lance: false }); const y = await table({ lance: false });
+  const ok = once(x.b, "pz:state");
+  x.a.emit("pz:load", { puzzle: grand });
+  assert.equal((await ok).phase, "play");
+  assert.equal(await errorOf(y.a, "pz:load", { puzzle: grand }), "too_many_pieces");
+  assert.equal(y.st.phase, "lobby");
+  x.st.jeu = null;
 });
 
 test("pz : un compte avec un invité, résultat marqué non vérifié", async () => {
