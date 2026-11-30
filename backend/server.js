@@ -16,6 +16,7 @@ const { createGribouille } = require("./games/gribouille");
 const { createPetitBac } = require("./games/petit-bac");
 const { createSpyNames } = require("./games/spy-names");
 const { createSudoku } = require("./games/sudoku");
+const { createPuzzle } = require("./games/puzzle");
 
 const app = express();
 app.disable("x-powered-by");
@@ -91,6 +92,7 @@ const gribouille = createGribouille(io, results);
 const petitBac = createPetitBac(io, results);
 const spyNames = createSpyNames(io, results);
 const sudoku = createSudoku(io, results);
+const puzzle = createPuzzle(io, results);
 // Logs de connexion seulement quand le serveur est lancé directement (pas sous node --test).
 const MAX_DROPPED = 600; // messages refusés en une minute
 const verbose = require.main === module;
@@ -122,6 +124,7 @@ io.on("connection", (socket) => {
     petitBac.forgetUser(uid);
     spyNames.forgetUser(uid);
     sudoku.forgetUser(uid);
+    puzzle.forgetUser(uid);
   });
   results.registerLyrics(socket);
   results.registerSolo(socket);
@@ -131,6 +134,7 @@ io.on("connection", (socket) => {
   petitBac.register(socket);
   spyNames.register(socket);
   sudoku.register(socket);
+  puzzle.register(socket);
 
   socket.on("disconnect", () => {
     imposteur.onDisconnect(socket);
@@ -138,6 +142,7 @@ io.on("connection", (socket) => {
     gribouille.onDisconnect(socket);
     petitBac.onDisconnect(socket);
     spyNames.onDisconnect(socket);
+    puzzle.onDisconnect(socket);
     if (verbose) console.log("❌ Un joueur s'est déconnecté :", socket.id);
   });
 });

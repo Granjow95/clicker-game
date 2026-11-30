@@ -2,10 +2,11 @@ const { clean, createRateLimiter, createKeyedLimiter } = require("./util");
 const { getSupabase } = require("./supabase");
 
 // Tous les jeux du registre client (javascript/jeux.js). SOLO_GAMES : ceux qui peuvent envoyer solo_result.
-const GAMES = new Set(["imposteur", "gribouille", "petit-bac", "spy-names", "karaoke", "lyrics", "mot-cache", "echo", "potager", "frappe", "sudoku", "solitaire"]);
+const GAMES = new Set(["imposteur", "gribouille", "petit-bac", "spy-names", "karaoke", "lyrics", "mot-cache", "echo", "potager", "frappe", "sudoku", "solitaire", "puzzle"]);
 // Sudoku est enregistré par le serveur (games/sudoku.js) : jamais par solo_result.
+// Puzzle : solo_result en solo, enregistré par le serveur à plusieurs (games/puzzle.js, meta.coop).
 // Lyrics a sa propre voie (lyrics_result, limites dédiées) : il n'est pas accepté ici.
-const SOLO_GAMES = new Set(["mot-cache", "echo", "frappe", "potager", "solitaire"]);
+const SOLO_GAMES = new Set(["mot-cache", "echo", "frappe", "potager", "solitaire", "puzzle"]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const MAX_SCORE = 1000; // plafond réaliste, toutes parties confondues
@@ -78,7 +79,7 @@ function createResults(getClient = getSupabase) {
     });
   }
 
-  // Jeux solo (mot-cache, echo, frappe, potager, solitaire) : score déclaré par le client, donc non vérifiable (meta.unverified).
+  // Jeux solo (mot-cache, echo, frappe, potager, solitaire, puzzle seul) : score déclaré par le client, donc non vérifiable (meta.unverified).
   // Comptes seulement ; 6 / minute et 150 / jour par compte, en plus du plafond global de record().
   const allowSoloMin = createKeyedLimiter({ max: 6, windowMs: 60 * 1000 });
   const allowSoloDay = createKeyedLimiter({ max: 150, windowMs: 24 * 3600 * 1000 });

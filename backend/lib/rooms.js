@@ -64,6 +64,8 @@ function createRoomRegistry(io, opts = {}) {
     wideFailLimiter = sharedWideFailLimiter,
     maxSocketFails = ROOM_SOCKET_MAX_FAILS,
     maxRoomsPerIp = ROOM_IP_MAX_ROOMS,
+    // Salle pleine : (room) -> joueur absent (en période de grâce) dont un nouvel arrivant prend la place, ou null.
+    evictAbsent = () => null,
     inGame = () => false,
     canJoin = () => null,
     canAttach = () => null, // (socket, room, kind) -> code d'erreur ou null (join/resume)
@@ -307,7 +309,7 @@ function createRoomRegistry(io, opts = {}) {
       const current = bySocket(socket);
       const already = current && current.room === room;
       if (!already) {
-        if (room.players.length >= maxPlayers) return sendError(socket, "room_full");
+        if (room.players.length >= maxPlayers && !evictAbsent(room)) return sendError(socket, "room_full");
         const refusal = canJoin(room);
         if (refusal) return sendError(socket, refusal.code || "game_in_progress", refusal.message);
       }
@@ -322,6 +324,8 @@ function createRoomRegistry(io, opts = {}) {
       leaveCurrent(socket);
       // leaveCurrent peut avoir supprimé la salle (dernier joueur) : on revérifie.
       if (rooms.get(code) !== room) return sendError(socket, "room_not_found");
+      const absent = room.players.length >= maxPlayers ? evictAbsent(room) : null;
+      if (absent) removePlayer(room, absent, "evicted");
       const player = newPlayer(socket, username);
       room.players.push(player);
       const token = attach(socket, room, player);

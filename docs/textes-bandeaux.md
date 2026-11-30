@@ -11,6 +11,7 @@ Gabarit : 2 phrases, 90 à 140 caractères, tutoiement, sentence case, sans tire
 | Petit Bac | Une lettre, des catégories, un chrono. Les réponses valides et uniques rapportent des points. | `2 à 10 joueurs` · `Mots` |
 | Spy Names | Deux équipes, 25 noms de code. Ton chef espion n’a droit qu’à un mot pour te faire trouver tes agents, sans tomber sur l’assassin. | `4 à 12 joueurs` · `Équipes` · `Mots` |
 | Karaoké | Lance une chanson et suis les paroles qui défilent. En salle, tout le monde chante la même chanson en même temps. | `Solo ou salle` · `jusqu’à 10 joueurs` · `Coopératif` |
+| Puzzle | Choisis une image et reconstitue-la, de 21 à 299 pièces. Seul à ton rythme, ou à plusieurs sur la même table. | `Solo ou salle` · `jusqu’à 8 joueurs` · `Coopératif` |
 
 ## On joue tout seul
 

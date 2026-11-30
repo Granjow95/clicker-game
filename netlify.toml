@@ -1,8 +1,8 @@
-# Publication Netlify : uniquement le front (index.html, javascript/, styles/). Le backend, la doc, les notes et tout
+# Publication Netlify : uniquement le front (index.html, javascript/, styles/, images/). Le backend, la doc, les notes et tout
 # fichier .env restent hors ligne. Les en-têtes ci-dessous sont vérifiés par backend/test/securite.test.js.
 [build]
   publish = "dist"
-  command = "rm -rf dist && mkdir dist && cp -r index.html javascript styles dist/ && ! find dist -name '.*' -mindepth 1 | grep -q ."
+  command = "rm -rf dist && mkdir dist && cp -r index.html javascript styles images dist/ && ! find dist -name '.*' -mindepth 1 | grep -q ."
 
 [[headers]]
   for = "/*"

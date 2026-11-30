@@ -160,6 +160,27 @@
                 </div>
               </a>
             </li>
+            <li>
+              <a class="bandeau bandeau--puzzle" href="#/puzzle" aria-labelledby="b-puzzle-titre" aria-describedby="b-puzzle-desc b-puzzle-reperes">
+                <div class="bandeau__cart" aria-hidden="true">
+                  <span class="cart cart--puzzle">
+                    <span class="cart__stries"></span>
+                    <span class="cart__etiquette">
+                      <span class="cart__nom">Puzzle</span>
+                      <span class="cart__art" aria-hidden="true">
+                      <svg width="64" height="64" viewBox="0 0 16 16" shape-rendering="crispEdges"><g class="art-encre"><rect x="1" y="4" width="11" height="11"></rect><rect x="4" y="1" width="5" height="4"></rect><rect x="11" y="7" width="4" height="5"></rect></g><g class="art-corps"><rect x="2" y="5" width="9" height="9"></rect><rect x="5" y="2" width="3" height="3"></rect><rect x="11" y="8" width="3" height="3"></rect></g><g class="art-dor"><rect x="3" y="6" width="3" height="1"></rect><rect x="3" y="7" width="1" height="2"></rect></g></svg>
+                    </span>
+                    </span>
+                    <span class="cart__contacts"></span>
+                  </span>
+                </div>
+                <div class="bandeau__texte">
+                  <h3 class="bandeau__titre" id="b-puzzle-titre">Puzzle</h3>
+                  <p class="bandeau__desc" id="b-puzzle-desc">Choisis une image et reconstitue-la, de 21 à 299 pièces. Seul à ton rythme, ou à plusieurs sur la même table.</p>
+                  <ul class="bandeau__reperes" id="b-puzzle-reperes"><li class="chip">Solo ou salle</li><li class="chip">jusqu’à 8 joueurs</li><li class="chip">Coopératif</li></ul>
+                </div>
+              </a>
+            </li>
           </ul>
           </section>
 
@@ -828,6 +849,9 @@
         <div class="jeu-montage" data-montage></div>
       </section>
       <section data-vue="solitaire" hidden>
+        <div class="jeu-montage" data-montage></div>
+      </section>
+      <section data-vue="puzzle" hidden>
         <div class="jeu-montage" data-montage></div>
       </section>
     </main>

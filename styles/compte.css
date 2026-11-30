@@ -52,6 +52,7 @@
 .stat-jeu--spy-names { background: #26324D; color: #EFE8CC; }
 .stat-jeu--sudoku { background: #33557A; color: #FFFFFF; }
 .stat-jeu--solitaire { background: #0F4A4C; color: #FFFFFF; }
+.stat-jeu--puzzle { background: #6B4380; color: #FFFFFF; }
 .historique { overflow-x: auto; border: var(--trait); background: var(--parchemin); color: var(--encre); }
 .historique table { width: 100%; min-width: 640px; border-collapse: collapse; }
 .historique thead tr { background: var(--encre); color: var(--parchemin); text-align: left; }
@@ -107,6 +108,7 @@
 .pastille-jeu--spy-names { background: #26324D; }
 .pastille-jeu--sudoku { background: #33557A; }
 .pastille-jeu--solitaire { background: #0F4A4C; }
+.pastille-jeu--puzzle { background: #6B4380; }
 .formulaire { display: flex; flex-direction: column; gap: 16px; }
 .formulaire-envoi .field__input { cursor: progress; }
 .fenetre-compte .alerte { color: var(--encre); }
@@ -159,6 +161,7 @@
 .stat-jeu--spy-names .stat-jeu__nom { font-family: "Special Elite", monospace; font-size: 26px; color: var(--bouton-dor); }
 .stat-jeu--sudoku .stat-jeu__nom { font-family: "Special Elite", monospace; }
 .stat-jeu--solitaire .stat-jeu__nom { font-size: 28px; }
+.stat-jeu--puzzle .stat-jeu__nom { font-size: 28px; }
 .stat-jeu__unite { font-size: 13px; font-weight: 400; margin-left: 4px; }
 .stat-jeu__derniere { margin: 0; font-size: 13px; }
 .profil__invite { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 20px; border: var(--trait); background: var(--parchemin); color: var(--encre); }

@@ -21,7 +21,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 test("netlify : seul le front est publié, en-têtes présents", () => {
   const t = read("netlify.toml");
   assert.match(t, /publish = "dist"/);
-  assert.match(t, /cp -r index\.html javascript styles dist\//);
+  assert.match(t, /cp -r index\.html javascript styles images dist\//);
   for (const h of ['X-Frame-Options = "DENY"', 'X-Content-Type-Options = "nosniff"', "Strict-Transport-Security", "Permissions-Policy"]) assert.ok(t.includes(h), h);
   const scripts = t.match(/script-src ([^;]+);/)[1];
   assert.doesNotMatch(scripts, /unsafe-inline|unsafe-eval|\*|data:|https:\s/);

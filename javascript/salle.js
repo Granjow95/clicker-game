@@ -1,4 +1,4 @@
-// Écran d'entrée de salle commun (Imposteur, Gribouille, Petit Bac, Spy Names). Globale : granSalle.
+// Écran d'entrée de salle commun (Imposteur, Gribouille, Petit Bac, Spy Names, Puzzle). Globale : granSalle.
 // granSalle.mount(container, { prefix, titre, intro, jeuLabel, onCreate(username), onJoin(code, username), onResume(entry), onForget() })
 //   -> { setCode(code), showError(field, message), setBusy(bool), refreshResume(), focus() }
 // field : 'pseudo' | 'code' | 'general'. Tout texte passe par granUI.el / textContent (aucun innerHTML).

@@ -30,6 +30,8 @@ const granRouter = (() => {
     { pattern: /^\/frappe$/, js: ['frappe-donnees.js', 'frappe.js'], view: 'frappe', monde: 'frappe', css: 'frappe', label: 'Course de frappe', title: "Course de frappe, Gran'Games" },
     { pattern: /^\/sudoku$/, js: ['sudoku.js'], view: 'sudoku', monde: 'sudoku', css: 'sudoku', label: 'Sudoku', title: "Sudoku, Gran'Games" },
     { pattern: /^\/solitaire$/, js: ['solitaire-logique.js', 'solitaire.js'], view: 'solitaire', monde: 'solitaire', css: 'solitaire', label: 'Solitaire', title: "Solitaire, Gran'Games" },
+    { pattern: /^\/puzzle$/, js: ['puzzle-logique.js', 'puzzle-plateau.js', 'puzzle.js'], view: 'puzzle', monde: 'puzzle', css: 'puzzle', label: 'Puzzle', title: "Puzzle, Gran'Games" },
+    { pattern: /^\/puzzle\/([A-Za-z]{4})$/, upper: true, js: ['puzzle-logique.js', 'puzzle-plateau.js', 'puzzle.js'], view: 'puzzle', monde: 'puzzle', css: 'puzzle', label: 'Puzzle', title: 'Puzzle, salle {1}', params: ['code'] },
     { pattern: /^\/frappe\/[^/]*$/, redirect: '#/frappe' }, // pas de salle à code pour ce jeu : renvoi vers l'entrée
   ];
   const NOT_FOUND = { view: '404', title: "Page introuvable, Gran'Games", params: {} };

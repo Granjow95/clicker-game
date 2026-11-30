@@ -8,6 +8,7 @@ const GRAN_JEUX = [
   { id: 'petit-bac', nom: 'Petit Bac', route: '/petit-bac', mode: 'multi', unite: 'points', couleur: '#2E7D6B', reprise: 'pb' },
   { id: 'spy-names', nom: 'Spy Names', route: '/spy-names', mode: 'multi', unite: 'cartes', couleur: '#26324D', reprise: 'sn' },
   { id: 'karaoke', nom: 'Karaoké', route: '/karaoke', mode: 'multi', unite: 'points', couleur: '#6E1A1F', reprise: 'kk' },
+  { id: 'puzzle', nom: 'Puzzle', route: '/puzzle', mode: 'multi', unite: 'pièces', couleur: '#6B4380', reprise: 'pz' },
   { id: 'lyrics', nom: 'Lyrics', route: '/lyrics', mode: 'solo', unite: 'mots', couleur: '#2E63B8' },
   { id: 'mot-cache', nom: 'Mot Caché', route: '/mot-cache', mode: 'solo', unite: 'points', couleur: '#5B8C3A' },
   { id: 'echo', nom: 'Écho', route: '/echo', mode: 'solo', unite: 'niveau', couleur: '#7A4FB0' },

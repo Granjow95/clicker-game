@@ -9,3 +9,7 @@ node_modules/
 .claude/worktrees/
 .superpowers/
 dist/
+# Marqueurs Windows des fichiers téléchargés (nom invalide sous Windows)
+*:Zone.Identifier
+# Originaux des images du puzzle (les versions publiées sont dans images/puzzle/)
+Puzzle Image/
