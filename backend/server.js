@@ -8,7 +8,7 @@ const { ytSearchHandler } = require("./lib/ytSearch");
 const { getSupabase } = require("./lib/supabase");
 const { authMiddleware, announceAuth, registerAccount } = require("./lib/auth");
 const { createResults } = require("./lib/results");
-const { createConnectionLimiter } = require("./lib/connexions");
+const { createConnectionLimiter, watchBacklog } = require("./lib/connexions");
 const { forgetPseudos } = require("./lib/pseudos");
 const { createImposteur } = require("./games/imposteur");
 const { createKaraoke } = require("./games/karaoke");
@@ -46,6 +46,7 @@ const io = new Server(server, {
 });
 
 connections.watch(io);
+watchBacklog(io);
 
 app.get("/", (req, res) => res.send("Backend is alive!"));
 app.get("/yt-search", ytSearchHandler());

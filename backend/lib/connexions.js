@@ -43,4 +43,30 @@ function createConnectionLimiter({ max = CONN_IP_MAX, perMin = CONN_IP_PER_MIN, 
   return { allow, watch, count };
 }
 
-module.exports = { createConnectionLimiter };
+// Client qui reste connecté mais ne lit plus : ses messages s'empilent en mémoire. Au-delà de `max` octets en attente
+// à deux contrôles de suite (ou de 3 x `max` d'un coup), il est coupé ; un joueur réel se reconnecte et reprend sa place.
+const poids = (d) => (typeof d === "string" ? d.length : (d && d.byteLength) || 0);
+function enAttente(conn) {
+  let n = 0;
+  for (const p of conn.writeBuffer || []) n += poids(p.data);
+  const ws = conn.transport && conn.transport.socket;
+  return n + ((ws && ws.bufferedAmount) || 0);
+}
+function watchBacklog(io, { max = 1024 * 1024, everyMs = 5000 } = {}) {
+  const lents = new WeakSet();
+  const timer = setInterval(() => {
+    // Connexions Engine.IO, pas io.sockets : un client peut quitter le namespace en gardant sa connexion (et ses tampons).
+    for (const conn of Object.values(io.engine.clients)) {
+      const n = enAttente(conn);
+      if (n <= max) { lents.delete(conn); continue; }
+      if (n <= 3 * max && !lents.has(conn)) { lents.add(conn); continue; }
+      const ws = conn.transport && conn.transport.socket;
+      if (ws && typeof ws.terminate === "function") ws.terminate(); // une fermeture polie attendrait que tout soit lu
+      conn.close(true);
+    }
+  }, everyMs);
+  timer.unref();
+  return () => clearInterval(timer);
+}
+
+module.exports = { watchBacklog, createConnectionLimiter };

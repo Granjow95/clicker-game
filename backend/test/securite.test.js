@@ -10,7 +10,7 @@ const { Server } = require("socket.io");
 const { io: connect } = require("socket.io-client");
 const { createRoomRegistry } = require("../lib/rooms");
 const { createKeyedLimiter, ipKey, wideKey, requestIp } = require("../lib/util");
-const { createConnectionLimiter } = require("../lib/connexions");
+const { createConnectionLimiter, watchBacklog } = require("../lib/connexions");
 
 const ROOT = path.join(__dirname, "../..");
 const read = (f) => fs.readFileSync(path.join(ROOT, f), "utf8");
@@ -325,4 +325,30 @@ test("serveur : en-têtes, pas de version, 404 et erreurs sans détail, client s
   for (let i = 0; i < 800; i++) c.emit("gri:undo", {});
   await once(c, "disconnect");
   c.close();
+});
+
+test("connexions : un client qui ne lit plus est coupé, les autres restent", async (t) => {
+  const WebSocket = require(require.resolve("ws", { paths: [require.resolve("socket.io")] })); // dépendance de socket.io
+  const srv = http.createServer();
+  const io2 = new Server(srv);
+  await new Promise((r) => srv.listen(0, r));
+  const stop = watchBacklog(io2, { max: 256 * 1024, everyMs: 100 });
+  const url = `http://localhost:${srv.address().port}`;
+  const bon = connect(url, { transports: ["websocket"], forceNew: true, reconnection: false });
+  await once(bon, "connect");
+  const ws = new WebSocket(`${url.replace("http", "ws")}/socket.io/?EIO=4&transport=websocket`);
+  t.after(() => { stop(); bon.close(); ws.terminate(); io2.close(); });
+  await new Promise((r) => ws.once("open", r));
+  ws.send("40");
+  while (io2.sockets.sockets.size < 2) await wait(10);
+  const sourd = [...io2.sockets.sockets.values()].find((s) => s.id !== bon.id);
+  const conn = sourd.conn;
+  ws._socket.pause(); // reste connecté sans rien lire
+  const gros = "x".repeat(200 * 1024);
+  for (let i = 0; i < 100; i += 1) sourd.emit("gros", gros);
+  ws.send("41"); // sort du namespace : la connexion et ses tampons restent
+  for (let i = 0; i < 60 && conn.readyState === "open"; i += 1) await wait(50);
+  assert.equal(conn.readyState, "closed");
+  assert.equal(conn.writeBuffer.length, 0);
+  assert.equal(bon.connected, true);
 });
