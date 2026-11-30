@@ -1,9 +1,11 @@
 // Puzzle : plateau de jeu (globale granPuzzlePlateau). Un canvas, des pièces pré-dessinées, zoom et déplacement, souris, doigts et clavier.
+// Jusqu'à 5000 pièces : découpe par tranches dans de grandes planches, et un calque de fond redessiné seulement s'il change.
 // Ne connaît ni le réseau ni la sauvegarde : il prévient par onPrise / onBouge / onDepot, et puzzle.js décide.
 // Chargé par la route, après puzzle-logique.js.
 const granPuzzlePlateau = (() => {
   const G = granPuzzle;
   const BORD_AUTO = 40; // px : près du bord de l'écran, la vue suit la pièce tenue
+  const PLANCHE = 2048; // px, côté d'une planche de pièces
   const pointeurFin = () => matchMedia('(pointer: fine)').matches;
 
   /* ---------- Découpe ---------- */
@@ -42,15 +44,80 @@ const granPuzzlePlateau = (() => {
     return chemin;
   }
 
-  function creer({ conteneur, etat, image, libelle, nomDe = () => '', couleurDe = () => '#F2B630', tenuPar = () => null, peutJouer = () => true, onPrise = () => {}, onBouge = () => {}, onDepot = () => {}, onAnnonce = () => {} }) {
+  // Dessine toutes les pièces dans des planches, par tranches de 12 ms pour ne pas figer la page.
+  // Rend { chemins, planches, cases, marge, k }, ou null si continuer() devient faux.
+  async function decouper({ etat, image, onProgres = () => {}, continuer = () => true }) {
+    const p = etat.plan;
+    const tn = G.tenons(p, etat.graine);
+    const cote = Math.min(p.cw, p.ch);
+    const marge = cote * 0.28;
+    // Pixels par unité : assez fin pour les petites pièces, sans dépasser un budget de mémoire (4 octets par pixel).
+    const budget = pointeurFin() ? 8e6 : 6e6;
+    const kMax = Math.sqrt(budget / (p.n * (p.cw + 2 * marge) * (p.ch + 2 * marge)));
+    const k = Math.min(kMax, Math.max(Math.min(2, (window.devicePixelRatio || 1) * 1.3), 60 / cote));
+    const l = Math.ceil((p.cw + 2 * marge) * k);
+    const h = Math.ceil((p.ch + 2 * marge) * k);
+    const parLigne = Math.max(1, Math.floor(PLANCHE / (l + 2)));
+    const parPlanche = parLigne * Math.max(1, Math.floor(PLANCHE / (h + 2)));
+    const chemins = []; const cases = []; const planches = [];
+    const trait = Math.min(1, cote / 45); // traits et relief suivent la taille des pièces
+    let c = null;
+    let pause = performance.now();
+    for (let i = 0; i < p.n; i += 1) {
+      const rang = i % parPlanche;
+      if (rang === 0) {
+        const reste = Math.min(parPlanche, p.n - i);
+        const feuille = document.createElement('canvas');
+        feuille.width = Math.min(reste, parLigne) * (l + 2);
+        feuille.height = Math.ceil(reste / parLigne) * (h + 2);
+        planches.push(feuille);
+        c = feuille.getContext('2d');
+        if (!c) planches.forEach((f) => { f.width = 0; }); // rend la mémoire avant d'abandonner
+        if (!c) throw new Error('plus de mémoire pour découper le puzzle');
+        c.imageSmoothingQuality = 'high';
+      }
+      const x = (rang % parLigne) * (l + 2) + 1;
+      const y = Math.floor(rang / parLigne) * (h + 2) + 1;
+      const chemin = contour(p, tn, i);
+      const pos = G.place(p, i);
+      c.setTransform(k, 0, 0, k, x + marge * k, y + marge * k);
+      c.save();
+      c.clip(chemin);
+      // Seule la zone utile de l'image : sinon chaque pièce redessine l'image entière.
+      const zx = Math.max(0, pos.x - marge); const zy = Math.max(0, pos.y - marge);
+      const zl = Math.min(p.W, pos.x + p.cw + marge) - zx; const zh = Math.min(p.H, pos.y + p.ch + marge) - zy;
+      const e = image.naturalWidth / p.W; const f = image.naturalHeight / p.H;
+      c.drawImage(image, zx * e, zy * f, zl * e, zh * f, zx - pos.x, zy - pos.y, zl, zh);
+      // Relief : arête claire en haut à gauche, sombre en bas à droite (le trait est coupé par le contour).
+      c.lineWidth = Math.max(1.6, marge * 0.14) * trait;
+      c.translate(0.8 * trait, 0.8 * trait); c.strokeStyle = 'rgba(255,255,255,.35)'; c.stroke(chemin);
+      c.translate(-1.6 * trait, -1.6 * trait); c.strokeStyle = 'rgba(0,0,0,.35)'; c.stroke(chemin);
+      c.restore();
+      c.lineWidth = 0.9 * trait;
+      c.strokeStyle = 'rgba(0,0,0,.55)';
+      c.stroke(chemin);
+      chemins.push(chemin);
+      cases.push(x, y);
+      if (performance.now() - pause > 12) {
+        onProgres(Math.floor((100 * i) / p.n));
+        await new Promise((ok) => { setTimeout(ok, 0); });
+        if (!continuer()) { planches.forEach((f) => { f.width = 0; }); return null; }
+        pause = performance.now();
+      }
+    }
+    return { chemins, cases, planches, parPlanche, marge, l: l / k, h: h / k, pl: l, ph: h };
+  }
+
+  function creer({ conteneur, etat, image, decoupe, libelle, nomDe = () => '', couleurDe = () => '#F2B630', tenuPar = () => null, tenusIds = () => [], peutJouer = () => true, onPrise = () => {}, onBouge = () => {}, onDepot = () => {}, onAnnonce = () => {} }) {
     const canvas = granUI.el('canvas', { class: 'pz-canvas', tabindex: 0, role: 'application', 'aria-label': libelle, 'aria-describedby': 'pz-clavier' });
     conteneur.append(canvas);
     const ctx = canvas.getContext('2d');
     let e = etat;
-    let p = e.plan;
-    let chemins = [];
-    let sprites = [];
-    let marge = 0;
+    const p = e.plan;
+    const { chemins, cases, planches, parPlanche, marge } = decoupe;
+    const couche = document.createElement('canvas'); // tout sauf les pièces tenues
+    const fondCtx = couche.getContext('2d');
+    let coucheBonne = false;
     let ordre = []; // ids de groupes, du fond vers le dessus
     let vue = { s: 1, x: 0, y: 0 }; // écran = monde * s + (x, y), en px CSS
     let largeur = 0; let hauteur = 0; let dpr = 1;
@@ -65,39 +132,7 @@ const granPuzzlePlateau = (() => {
     let pincement = null;
     let fond = null; // pointeur qui déplace la vue
 
-    /* ----- Préparation ----- */
-    function preparer() {
-      p = e.plan;
-      const tn = G.tenons(p, e.graine);
-      const k = Math.min(2, Math.max(1, (Math.min(window.devicePixelRatio || 1, 2) * (pointeurFin() ? 1.3 : 0.9)))); // pixels par unité
-      marge = Math.min(p.cw, p.ch) * 0.28;
-      chemins = []; sprites = [];
-      for (let i = 0; i < p.n; i += 1) {
-        const chemin = contour(p, tn, i);
-        const s = document.createElement('canvas');
-        s.width = Math.ceil((p.cw + 2 * marge) * k);
-        s.height = Math.ceil((p.ch + 2 * marge) * k);
-        const c = s.getContext('2d');
-        c.imageSmoothingQuality = 'high';
-        c.scale(k, k);
-        c.translate(marge, marge);
-        const h = G.place(p, i);
-        c.save();
-        c.clip(chemin);
-        c.drawImage(image, -h.x, -h.y, p.W, p.H);
-        // Relief : arête claire en haut à gauche, sombre en bas à droite (le trait est coupé par le contour).
-        c.lineWidth = Math.max(1.6, marge * 0.14);
-        c.translate(0.8, 0.8); c.strokeStyle = 'rgba(255,255,255,.35)'; c.stroke(chemin);
-        c.translate(-1.6, -1.6); c.strokeStyle = 'rgba(0,0,0,.35)'; c.stroke(chemin);
-        c.restore();
-        c.lineWidth = 0.9;
-        c.strokeStyle = 'rgba(0,0,0,.55)';
-        c.stroke(chemin);
-        chemins.push(chemin);
-        sprites.push(s);
-      }
-      reordonner();
-    }
+    /* ----- Ordre de dessin ----- */
     // Fixés au fond, gros groupes ensuite, pièces seules dessus ; l'ordre connu est gardé.
     function reordonner() {
       const rang = new Map(ordre.map((id, i) => [id, i]));
@@ -147,6 +182,7 @@ const granPuzzlePlateau = (() => {
       dpr = Math.min(window.devicePixelRatio || 1, 2);
       canvas.width = Math.round(largeur * dpr);
       canvas.height = Math.round(hauteur * dpr);
+      couche.width = canvas.width; couche.height = canvas.height;
       if (etaitCadre) { cadrer(); return; }
       vue.x = largeur / 2 - centre.x * vue.s;
       vue.y = hauteur / 2 - centre.y * vue.s;
@@ -155,73 +191,96 @@ const granPuzzlePlateau = (() => {
     }
 
     /* ----- Dessin ----- */
-    function peindre() { if (!image0 && !detruit) image0 = requestAnimationFrame(dessiner); }
-    function dessinerGroupe(id, g) {
-      const lot = g.pieces;
-      for (const i of lot) {
-        const h = G.place(p, i);
-        ctx.drawImage(sprites[i], h.x + g.dx - marge, h.y + g.dy - marge, p.cw + 2 * marge, p.ch + 2 * marge);
+    function peindre() { coucheBonne = false; peindreTenues(); }
+    // Seules des pièces tenues ont bougé : le calque de fond reste valable.
+    function peindreTenues() { if (!image0 && !detruit) image0 = requestAnimationFrame(dessiner); }
+    // Partie visible du monde, pour ne pas dessiner le reste.
+    function visible() {
+      const a = monde(0, 0); const b = monde(largeur, hauteur);
+      return { x0: a.x - p.cw - marge, y0: a.y - p.ch - marge, x1: b.x + marge, y1: b.y + marge };
+    }
+    function dessinerGroupe(c, g, v) {
+      for (const i of g.pieces) {
+        const x = (i % p.cols) * p.cw + g.dx; const y = Math.floor(i / p.cols) * p.ch + g.dy;
+        if (x < v.x0 || x > v.x1 || y < v.y0 || y > v.y1) continue;
+        c.drawImage(planches[Math.floor(i / parPlanche)], cases[2 * i], cases[2 * i + 1], decoupe.pl, decoupe.ph, x - marge, y - marge, decoupe.l, decoupe.h);
       }
     }
-    function cerner(g, couleur, epais) {
+    // Groupes tenus, du fond vers le dessus (ids connus de puzzle.js, plus le nôtre).
+    function tenuesIds() {
+      const ids = tenusIds().filter((id) => !prise || id !== prise.id);
+      if (prise) ids.push(prise.id);
+      return ids;
+    }
+    function cerner(g, couleur, epais, v) {
       ctx.strokeStyle = couleur;
       ctx.lineWidth = epais / vue.s;
       for (const i of g.pieces) {
         const h = G.place(p, i);
+        if (h.x + g.dx < v.x0 || h.x + g.dx > v.x1 || h.y + g.dy < v.y0 || h.y + g.dy > v.y1) continue;
         ctx.save();
         ctx.translate(h.x + g.dx, h.y + g.dy);
         ctx.stroke(chemins[i]);
         ctx.restore();
       }
     }
+    const tenue = (id) => (prise && prise.id === id) || !!tenuPar(id);
+    function dessinerCouche(v) {
+      const c = fondCtx;
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.clearRect(0, 0, couche.width, couche.height);
+      c.setTransform(dpr * vue.s, 0, 0, dpr * vue.s, dpr * vue.x, dpr * vue.y);
+      c.imageSmoothingQuality = p.n > 1500 ? 'medium' : 'high';
+      const t = p.table;
+      c.fillStyle = 'rgba(255,255,255,.045)';
+      c.fillRect(t.x, t.y, t.w, t.h);
+      c.fillStyle = 'rgba(0,0,0,.34)';
+      c.fillRect(0, 0, p.W, p.H);
+      if (fantome) { c.globalAlpha = 0.28; c.drawImage(image, 0, 0, p.W, p.H); c.globalAlpha = 1; }
+      c.strokeStyle = 'rgba(239,232,204,.75)';
+      c.lineWidth = 2 / vue.s;
+      c.strokeRect(-1 / vue.s, -1 / vue.s, p.W + 2 / vue.s, p.H + 2 / vue.s);
+      for (const id of ordre) {
+        const g = e.groupes.get(id);
+        if (g && !cache(g) && !tenue(id)) dessinerGroupe(c, g, v);
+      }
+      coucheBonne = true;
+    }
     function dessiner() {
       image0 = 0;
       if (detruit || !largeur) return;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, largeur, hauteur);
-      ctx.translate(vue.x, vue.y);
-      ctx.scale(vue.s, vue.s);
+      const v = visible();
+      if (!coucheBonne) dessinerCouche(v);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(couche, 0, 0);
+      ctx.setTransform(dpr * vue.s, 0, 0, dpr * vue.s, dpr * vue.x, dpr * vue.y);
       ctx.imageSmoothingQuality = 'high';
-      const t = p.table;
-      ctx.fillStyle = 'rgba(255,255,255,.045)';
-      ctx.fillRect(t.x, t.y, t.w, t.h);
-      ctx.fillStyle = 'rgba(0,0,0,.34)';
-      ctx.fillRect(0, 0, p.W, p.H);
-      if (fantome) { ctx.globalAlpha = 0.28; ctx.drawImage(image, 0, 0, p.W, p.H); ctx.globalAlpha = 1; }
-      ctx.strokeStyle = 'rgba(239,232,204,.75)';
-      ctx.lineWidth = 2 / vue.s;
-      ctx.strokeRect(-1 / vue.s, -1 / vue.s, p.W + 2 / vue.s, p.H + 2 / vue.s);
-
-      const dessus = [];
-      for (const id of ordre) {
+      if (choix !== null && !prise) { const g = e.groupes.get(e.groupeDe[choix]); if (g && !g.fixe) cerner(g, '#F2B630', 3, v); }
+      for (const id of tenuesIds()) {
         const g = e.groupes.get(id);
         if (!g || cache(g)) continue;
-        if ((prise && prise.id === id) || tenuPar(id)) { dessus.push([id, g]); continue; }
-        dessinerGroupe(id, g);
-      }
-      if (choix !== null && !prise) { const g = e.groupes.get(e.groupeDe[choix]); if (g && !g.fixe) cerner(g, '#F2B630', 3); }
-      for (const [id, g] of dessus) {
         const pid = tenuPar(id);
         const mien = prise && prise.id === id;
         ctx.save();
         if (g.pieces.length <= 40) { ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = 14 * dpr; ctx.shadowOffsetY = 7 * dpr; }
-        dessinerGroupe(id, g);
+        dessinerGroupe(ctx, g, v);
         ctx.restore();
         if (!mien && pid) {
-          cerner(g, couleurDe(pid), 3);
+          cerner(g, couleurDe(pid), 3, v);
           etiquette(g, nomDe(pid), couleurDe(pid));
-        } else if (prise && prise.clavier) cerner(g, '#F2B630', 3);
+        } else if (prise && prise.clavier) cerner(g, '#F2B630', 3, v);
       }
       if (fete) {
         const a = granUI.reducedMotion() ? 1 : Math.min(1, (performance.now() - fete) / 1400);
         ctx.globalAlpha = a;
         ctx.drawImage(image, 0, 0, p.W, p.H);
         ctx.globalAlpha = 1;
-        if (a < 1) peindre();
+        if (a < 1) peindreTenues();
       }
     }
     function etiquette(g, nom, couleur) {
-      const b = G.boite(p, g.pieces);
+      const b = G.boite(p, g);
       ctx.save();
       ctx.translate((b.x0 + b.x1) / 2 + g.dx, b.y0 + g.dy - marge);
       ctx.scale(1 / vue.s, 1 / vue.s);
@@ -245,8 +304,7 @@ const granPuzzlePlateau = (() => {
         const g = e.groupes.get(ordre[k]);
         if (!g || g.fixe || cache(g)) continue;
         for (const i of g.pieces) {
-          const h = G.place(p, i);
-          const px = m.x - h.x - g.dx; const py = m.y - h.y - g.dy;
+          const px = m.x - (i % p.cols) * p.cw - g.dx; const py = m.y - Math.floor(i / p.cols) * p.ch - g.dy;
           if (px < -marge || py < -marge || px > l.x + marge || py > l.y + marge) continue;
           ctx.save();
           ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -273,7 +331,7 @@ const granPuzzlePlateau = (() => {
       if (!G.deplacer(e, prise.id, dx, dy)) return;
       const g = e.groupes.get(prise.id);
       onBouge(prise.id, g.dx, g.dy);
-      peindre();
+      peindreTenues();
     }
     function poser() {
       if (!prise) return;
@@ -308,9 +366,10 @@ const granPuzzlePlateau = (() => {
       const ox = pousse(pt.x, largeur); const oy = pousse(pt.y, hauteur);
       if (!ox && !oy) return;
       const x = vue.x; const y = vue.y;
-      vue.x += Math.max(-12, Math.min(12, ox * 0.3)); vue.y += Math.max(-12, Math.min(12, oy * 0.3));
+      vue.x += Math.max(-28, Math.min(28, ox * 0.7)); vue.y += Math.max(-28, Math.min(28, oy * 0.7));
       brider();
       if (vue.x === x && vue.y === y) return;
+      peindre();
       suivre(pt);
       autoId = requestAnimationFrame(autoDefiler);
     }
@@ -385,7 +444,7 @@ const granPuzzlePlateau = (() => {
       return `${n > 1 ? `Groupe de ${n} pièces` : `Pièce ${G.bord(p, g.pieces[0]) ? 'de bord' : 'du milieu'}`}.`;
     }
     function montrer(g) { // la pièce choisie reste visible
-      const b = G.boite(p, g.pieces);
+      const b = G.boite(p, g);
       const x = ((b.x0 + b.x1) / 2 + g.dx) * vue.s + vue.x; const y = ((b.y0 + b.y1) / 2 + g.dy) * vue.s + vue.y;
       if (x < 40 || x > largeur - 40) vue.x += largeur / 2 - x;
       if (y < 40 || y > hauteur - 40) vue.y += hauteur / 2 - y;
@@ -446,21 +505,20 @@ const granPuzzlePlateau = (() => {
     const observateur = new ResizeObserver(mesurer);
     observateur.observe(conteneur);
 
-    preparer();
+    reordonner();
     mesurer();
 
     return {
-      canvas, peindre, cadrer, zoomer, annuler, lacherTout,
+      canvas, peindre, peindreTenues, cadrer, zoomer, annuler, lacherTout,
       prise: () => prise,
       devant(id) { devant(id); peindre(); },
       majGroupes() { reordonner(); if (choix !== null && e.groupes.get(e.groupeDe[choix]).fixe) choix = null; peindre(); },
       setFantome(v) { fantome = v; peindre(); },
       setBords(v) { bords = v; choix = null; peindre(); },
-      setEtat(nouveau) { // même puzzle (synchronisation) : la vue ne bouge pas
-        const pareil = nouveau.graine === e.graine && nouveau.plan.image === p.image && nouveau.plan.taille === p.taille;
+      setEtat(nouveau) { // même puzzle (synchronisation) : la vue et la découpe restent
         e = nouveau;
-        if (pareil) reordonner(); else { ordre = []; prise = null; preparer(); cadrer(); }
-        if (choix !== null && (choix >= p.n || e.groupes.get(e.groupeDe[choix]).fixe)) choix = null;
+        reordonner();
+        if (choix !== null && e.groupes.get(e.groupeDe[choix]).fixe) choix = null;
         peindre();
       },
       feter() { if (!fete) {
@@ -475,10 +533,11 @@ const granPuzzlePlateau = (() => {
         observateur.disconnect();
         document.removeEventListener('visibilitychange', surVisibilite);
         canvas.remove();
-        sprites = []; chemins = [];
+        planches.forEach((f) => { f.width = 0; }); // rend la mémoire tout de suite (iOS)
+        couche.width = 0;
       },
     };
   }
 
-  return { creer };
+  return { creer, decouper };
 })();

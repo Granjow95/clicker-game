@@ -14,6 +14,12 @@ const granPuzzle = (() => {
     { id: 'patte', nom: 'Une patte dans la neige', w: 736, h: 414 },
     { id: 'jardin', nom: 'Le jardin oublié', w: 1732, h: 736 },
     { id: 'chateau', nom: 'Le château des collines', w: 1136, h: 640 },
+    { id: 'araignee', nom: 'Le chat acrobate', w: 1200, h: 660 },
+    { id: 'neon', nom: 'Duo au néon', w: 1200, h: 675 },
+    { id: 'fee', nom: 'La fée sur sa feuille', w: 736, h: 406 },
+    { id: 'grenouille', nom: 'La grenouille sous la pluie', w: 735, h: 373 },
+    { id: 'livre', nom: 'Le livre aux fées', w: 736, h: 1308 },
+    { id: 'atelier', nom: 'L’atelier doré', w: 736, h: 520 },
   ];
   const TAILLES = [
     { id: 'mini', nom: 'Mini', vise: 24 },
@@ -21,11 +27,17 @@ const granPuzzle = (() => {
     { id: 'moyen', nom: 'Moyen', vise: 100 },
     { id: 'grand', nom: 'Grand', vise: 150 },
     { id: 'geant', nom: 'Géant', vise: 300 },
+    { id: 'expert', nom: 'Expert', vise: 500 },
+    { id: 'maitre', nom: 'Maître', vise: 1000 },
+    { id: 'colosse', nom: 'Colosse', vise: 2000 },
+    { id: 'titan', nom: 'Titan', vise: 3000 },
+    { id: 'legende', nom: 'Légende', vise: 5000 },
   ];
+  const PETIT = 350; // au-delà : grand puzzle (état compact, plafond de pièces sur le serveur)
   const LARGEUR = 1000;
   const TOLERANCE = 0.24; // part du plus petit côté d'une pièce
-  const MARGE_X = 0.4; // table : place libre autour du cadre, en part de l'image
-  const MARGE_Y = 0.55;
+  // Table : place libre autour du cadre, en part de l'image. Image en hauteur : les pièces vont sur les côtés, pour rester lisible.
+  const MARGES = { paysage: { x: 0.4, y: 0.55 }, portrait: { x: 1.1, y: 0.15 } };
   const MAX_GRAINE = 2 ** 31;
 
   const image = (id) => IMAGES.find((i) => i.id === id) || null;
@@ -36,7 +48,7 @@ const granPuzzle = (() => {
   // Grille dont le nombre de pièces est le plus proche de la cible, avec des pièces presque carrées.
   function grille(img, vise) {
     let best = null;
-    for (let rows = 2; rows <= 40; rows += 1) {
+    for (let rows = 2; rows <= 120; rows += 1) {
       const cols = Math.max(2, Math.round((rows * img.w) / img.h));
       const ecart = Math.abs(cols * rows - vise);
       if (!best || ecart < best.ecart) best = { cols, rows, ecart };
@@ -52,11 +64,12 @@ const granPuzzle = (() => {
     const { cols, rows } = grille(img, t.vise);
     const H = (LARGEUR * img.h) / img.w;
     const cw = LARGEUR / cols;
+    const m = img.h > img.w ? MARGES.portrait : MARGES.paysage;
     const ch = H / rows;
     return {
       image: img.id, taille: t.id, cols, rows, n: cols * rows, W: LARGEUR, H, cw, ch,
       tol: Math.min(cw, ch) * TOLERANCE,
-      table: { x: -LARGEUR * MARGE_X, y: -H * MARGE_Y, w: LARGEUR * (1 + 2 * MARGE_X), h: H * (1 + 2 * MARGE_Y) },
+      table: { x: -LARGEUR * m.x, y: -H * m.y, w: LARGEUR * (1 + 2 * m.x), h: H * (1 + 2 * m.y) },
     };
   }
 
@@ -144,19 +157,21 @@ const granPuzzle = (() => {
     return e;
   }
 
-  // Boîte d'un groupe (places finales, sans décalage).
-  function boite(p, pieces) {
+  // Boîte d'un groupe (places finales, sans décalage), gardée dans g.b ; fusionner() l'agrandit.
+  function boite(p, g) {
+    if (g.b) return g.b;
     let x0 = Infinity; let y0 = Infinity; let x1 = -Infinity; let y1 = -Infinity;
-    for (const i of pieces) {
+    for (const i of g.pieces) {
       const h = place(p, i);
       x0 = Math.min(x0, h.x); y0 = Math.min(y0, h.y);
       x1 = Math.max(x1, h.x + p.cw); y1 = Math.max(y1, h.y + p.ch);
     }
-    return { x0, y0, x1, y1 };
+    g.b = { x0, y0, x1, y1 };
+    return g.b;
   }
   // Le groupe reste entier sur la table.
   function recadrer(p, g) {
-    const b = boite(p, g.pieces);
+    const b = boite(p, g);
     const t = p.table;
     g.dx = arrondi(borne(g.dx, t.x - b.x0, t.x + t.w - b.x1));
     g.dy = arrondi(borne(g.dy, t.y - b.y0, t.y + t.h - b.y1));
@@ -179,6 +194,9 @@ const granPuzzle = (() => {
   function fusionner(e, idA, idB) {
     const a = e.groupes.get(idA);
     const b = e.groupes.get(idB);
+    const ba = boite(e.plan, a);
+    const bb = boite(e.plan, b);
+    a.b = { x0: Math.min(ba.x0, bb.x0), y0: Math.min(ba.y0, bb.y0), x1: Math.max(ba.x1, bb.x1), y1: Math.max(ba.y1, bb.y1) };
     for (const i of b.pieces) { a.pieces.push(i); e.groupeDe[i] = idA; }
     e.groupes.delete(idB);
     e.joints += 1;
@@ -195,17 +213,19 @@ const granPuzzle = (() => {
     const proche = (a, b) => Math.hypot(a.dx - b.dx, a.dy - b.dy) <= p.tol;
     if (proche(g, { dx: 0, dy: 0 })) fixer(e, id, g);
     else {
-      for (let encore = true; encore;) {
-        encore = false;
-        for (const i of g.pieces) {
-          const autre = voisins(p, i).map((v) => e.groupeDe[v]).find((o) => o !== id && !(pris && pris.has(o)) && !e.groupes.get(o).fixe && proche(g, e.groupes.get(o)));
-          if (autre === undefined) continue;
+      // Le premier voisin proche impose sa position (la pièce posée s'aligne sur celle déjà là) ; les suivants s'alignent.
+      // g.pieces grandit à chaque fusion : la boucle suit, donc le coût reste proportionnel au nombre de pièces.
+      let cale = false;
+      for (let k = 0; k < g.pieces.length; k += 1) {
+        for (const v of voisins(p, g.pieces[k])) {
+          const autre = e.groupeDe[v];
+          if (autre === id || (pris && pris.has(autre))) continue;
           const o = e.groupes.get(autre);
-          g.dx = o.dx; g.dy = o.dy; // c'est la pièce posée qui s'aligne sur celle déjà là
+          if (o.fixe || !proche(g, o)) continue;
+          if (!cale) { cale = true; g.dx = o.dx; g.dy = o.dy; k = -1; } // position changée : on reprend tous les voisins une fois
           fusionner(e, id, autre);
           absorbes.push(autre);
-          encore = true;
-          break;
+          if (k === -1) break;
         }
       }
       recadrer(p, g);
@@ -224,20 +244,26 @@ const granPuzzle = (() => {
     return true;
   }
 
-  // Forme courte (sauvegarde locale, envoi par le serveur) : [[id, dx, dy, fixe ? 1 : 0, pieces], ...]
+  // Forme courte (sauvegarde locale, envoi par le serveur) : [id, dx, dy, fixe, pieces]. Au-delà de PETIT pièces, on omet `pieces`
+  // pour une pièce seule, puis `fixe` s'il vaut 0 (moitié moins à envoyer). En dessous, les 5 champs restent : un onglet ouvert
+  // avant cette version ne sait lire que ceux-là.
   const exporter = (e) => ({
     image: e.plan.image, taille: e.plan.taille, graine: e.graine,
-    groupes: [...e.groupes].map(([id, g]) => [id, g.dx, g.dy, g.fixe ? 1 : 0, g.pieces.slice()]),
+    groupes: [...e.groupes].map(([id, g]) => {
+      if (g.pieces.length > 1 || e.plan.n <= PETIT) return [id, g.dx, g.dy, g.fixe ? 1 : 0, g.pieces.slice()];
+      return g.fixe ? [id, 0, 0, 1] : [id, g.dx, g.dy];
+    }),
   });
   // Relit une forme courte ; null si quoi que ce soit cloche (chaque pièce doit apparaître une seule fois).
   function restaurer(o) {
     if (!o || typeof o !== 'object' || !Array.isArray(o.groupes)) return null;
     const p = plan(o.image, o.taille);
     if (!p || !Number.isInteger(o.graine) || o.graine < 0 || o.graine >= MAX_GRAINE) return null;
+    if (o.groupes.length > p.n) return null;
     const e = { plan: p, graine: o.graine, groupeDe: Array(p.n).fill(-1), groupes: new Map(), joints: 0, fini: false };
     for (const brut of o.groupes) {
       if (!Array.isArray(brut)) return null;
-      const [id, dx, dy, fixe, pieces] = brut;
+      const [id, dx, dy, fixe = 0, pieces = [id]] = brut;
       if (!Array.isArray(pieces) || !pieces.length || !pieces.includes(id) || !Number.isFinite(dx) || !Number.isFinite(dy)) return null;
       for (const i of pieces) {
         if (!Number.isInteger(i) || i < 0 || i >= p.n || e.groupeDe[i] !== -1) return null;
@@ -265,7 +291,7 @@ const granPuzzle = (() => {
   }
 
   return {
-    IMAGES, TAILLES, MAX_GRAINE, TOLERANCE,
+    IMAGES, TAILLES, PETIT, MAX_GRAINE, TOLERANCE,
     image, taille, grille, plan, hasard, place, bord, voisins, boite,
     nouvelle, ranger, deplacer, deposer, appliquer, exporter, restaurer, tenons,
   };

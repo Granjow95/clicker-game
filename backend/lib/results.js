@@ -1,5 +1,6 @@
 const { clean, createRateLimiter, createKeyedLimiter } = require("./util");
 const { getSupabase } = require("./supabase");
+const puzzle = require("./puzzle-logique");
 
 // Tous les jeux du registre client (javascript/jeux.js). SOLO_GAMES : ceux qui peuvent envoyer solo_result.
 const GAMES = new Set(["imposteur", "gribouille", "petit-bac", "spy-names", "karaoke", "lyrics", "mot-cache", "echo", "potager", "frappe", "sudoku", "solitaire", "puzzle"]);
@@ -10,6 +11,7 @@ const SOLO_GAMES = new Set(["mot-cache", "echo", "frappe", "potager", "solitaire
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const MAX_SCORE = 1000; // plafond réaliste, toutes parties confondues
+const MAX_SCORES = new Map([["puzzle", 6000]]); // exceptions : le score de Puzzle est son nombre de pièces
 
 const num = (v, min, max, fallback) =>
   typeof v === "number" && Number.isFinite(v) ? Math.min(max, Math.max(min, Math.trunc(v))) : fallback;
@@ -44,7 +46,7 @@ function createResults(getClient = getSupabase) {
     const row = {
       user_id: userId,
       game,
-      score: num(score, 0, MAX_SCORE, 0),
+      score: num(score, 0, MAX_SCORES.get(game) || MAX_SCORE, 0),
       won: won === true,
       rounds: num(rounds, 1, 100, 1),
       duration_s: durationS == null ? null : num(durationS, 0, 86400, null),
@@ -91,14 +93,21 @@ function createResults(getClient = getSupabase) {
       if (!userId || !data || typeof data !== "object") return;
       if (typeof data.game !== "string" || !SOLO_GAMES.has(data.game)) return;
       if (!allowSoloMin(userId) || !allowSoloDay(userId)) return;
+      const meta = cleanMeta(data.meta);
+      let { score } = data;
+      if (data.game === "puzzle") { // le score est le nombre de pièces du puzzle annoncé, pas celui du client
+        const plan = puzzle.plan(meta.image, meta.taille);
+        if (!plan) return;
+        score = plan.n;
+      }
       record({
         userId,
         game: data.game,
-        score: data.score,
+        score,
         won: data.won,
         rounds: data.rounds,
         durationS: data.durationS,
-        meta: { ...cleanMeta(data.meta), unverified: true },
+        meta: { ...meta, unverified: true },
       });
     });
   }

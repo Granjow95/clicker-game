@@ -31,9 +31,9 @@
     ecran: null, username: '', busyTimer: 0, demande: false,
     // salle
     code: null, you: null, hostId: null, players: [], names: {}, rangs: {}, st: null, rev: 0, auto: false, replaced: false, tenus: new Map(),
-    geste: null, envoi: 0, envoiTimer: 0, enAttente: null, syncAt: 0, syncTimer: 0,
+    geste: null, envoi: 0, envoiTimer: 0, enAttente: null, syncAt: 0, syncTimer: 0, syncEnVol: false,
     // partie
-    etat: null, plateau: null, ui: {}, temps: 0, depuis: 0, tic: 0, sauveTimer: 0, agrandi: false,
+    etat: null, plateau: null, ui: {}, temps: 0, depuis: 0, tic: 0, sauveTimer: 0, sauveEchec: false, agrandi: false,
   });
 
   /* ---------- Utilitaires ---------- */
@@ -46,7 +46,7 @@
   const retourAccueil = () => granRouter.navigate('/');
   const clearBusy = () => { clearTimeout(S.busyTimer); S.busyTimer = 0; };
   const lire = (cle) => { try { return JSON.parse(localStorage.getItem(cle)); } catch { return null; } };
-  const ecrire = (cle, v) => { try { localStorage.setItem(cle, JSON.stringify(v)); } catch { /* stockage indisponible */ } };
+  const ecrire = (cle, v) => { try { localStorage.setItem(cle, JSON.stringify(v)); return true; } catch { return false; /* stockage indisponible ou plein */ } };
   const effacer = (cle) => { try { localStorage.removeItem(cle); } catch { /* stockage indisponible */ } };
   const urlImage = (id) => `images/puzzle/${id}.jpg`;
   const urlVignette = (id) => `images/puzzle/vignettes/${id}.jpg`;
@@ -101,7 +101,7 @@
   function majGarde() { granRouter.setLeaveGuard(enPartieMulti() ? garde : null); }
 
   /* ---------- Choix de l'image et de la taille ---------- */
-  function selecteur({ valeur, onChange, fige = false }) {
+  function selecteur({ valeur, onChange, fige = false, salle = false }) {
     const images = G.IMAGES.map((i) => {
       const input = el('input', { type: 'radio', name: 'pz-image', value: i.id, class: 'pz-image__radio', disabled: fige });
       input.addEventListener('change', () => { if (input.checked) changer({ image: i.id }); });
@@ -117,18 +117,20 @@
       return { id: t.id, input, n, carte: el('label', { class: 'pz-taille' }, input, el('span', { class: 'pz-taille__nom' }, t.nom), n) };
     });
     const record = el('p', { class: 'pz-aide', 'aria-live': 'polite' });
+    const conseil = el('p', { class: 'pz-aide', 'aria-live': 'polite' });
     let v = { ...valeur };
     function changer(x) { v = { ...v, ...x }; peindre(); onChange({ ...v }); }
     function peindre() {
       images.forEach((i) => { i.input.checked = i.id === v.image; });
       tailles.forEach((t) => { t.input.checked = t.id === v.taille; t.n.textContent = `${nbPieces(v.image, t.id)} pièces`; });
       const r = recordDe(v.image, v.taille);
+      conseil.textContent = nbPieces(v.image, v.taille) < 900 ? '' : `Un puzzle de plusieurs séances, plus confortable sur un grand écran.${salle ? ' À plusieurs, il n’est pas sauvegardé : il est perdu si tout le monde quitte la salle plus de 2 minutes.' : ''}`;
       record.textContent = r ? `Ton meilleur temps en solo sur ce puzzle : ${duree(r * 1000)}.` : '';
     }
     peindre();
     const noeud = el('div', { class: 'pz-selecteur' },
       el('fieldset', { class: 'pz-groupe' }, el('legend', { class: 'pz-sous-titre' }, 'L’image'), el('div', { class: 'pz-images' }, images.map((i) => i.carte))),
-      el('fieldset', { class: 'pz-groupe' }, el('legend', { class: 'pz-sous-titre' }, 'La taille'), el('div', { class: 'pz-tailles' }, tailles.map((t) => t.carte)), record));
+      el('fieldset', { class: 'pz-groupe' }, el('legend', { class: 'pz-sous-titre' }, 'La taille'), el('div', { class: 'pz-tailles' }, tailles.map((t) => t.carte)), conseil, record));
     return { noeud, maj(x) { v = { image: x.image, taille: x.taille }; peindre(); } };
   }
 
@@ -186,20 +188,32 @@
     const ticket = montage;
     const { plan } = S.etat;
     S.ecran = 'jeu';
-    monter(el('div', { class: 'pz-ecran' }, el('p', { class: 'pz-aide', role: 'status' }, 'Découpe des pièces…')), false);
-    let img;
-    try { img = await chargerImage(plan.image); } catch {
+    const progres = el('span', { class: 'pz-aide', 'aria-hidden': 'true' });
+    monter(el('div', { class: 'pz-ecran' }, el('p', { class: 'pz-aide', role: 'status' }, 'Découpe des pièces…'), progres), false);
+    let img; let decoupe;
+    try {
+      img = await chargerImage(plan.image);
+      if (!S || montage !== ticket) return false;
+      decoupe = await granPuzzlePlateau.decouper({
+        etat: S.etat, image: img,
+        onProgres: (n) => { progres.textContent = `${n} %`; },
+        continuer: () => !!S && montage === ticket,
+      });
+    } catch (err) { // image introuvable, ou plus assez de mémoire pour les planches
+      console.error(err);
       if (!S || montage !== ticket) return false;
       if (multi()) {
         monter(el('div', { class: 'pz-ecran' },
-          el('h1', { class: 'pz-titre pz-titre--salon' }, 'L’image n’a pas pu être chargée'),
-          el('div', { class: 'pz-actions' }, bouton('key--principal', 'Réessayer', ouvrirTable), bouton('key--fantome', 'Quitter la salle', quitterSalle))));
+          el('h1', { class: 'pz-titre pz-titre--salon' }, 'Le puzzle n’a pas pu s’ouvrir'),
+          el('p', { class: 'pz-aide' }, 'L’image n’a pas pu être chargée ou découpée.'),
+          el('div', { class: 'pz-actions' }, bouton('key--principal', 'Réessayer', ouvrirTable),
+            estHote() ? bouton('key--secondaire', 'Changer de puzzle', sortirDuJeu) : null, bouton('key--fantome', 'Quitter la salle', quitterSalle))));
         return false;
       }
-      afficherMenu({ message: 'Impossible de charger l’image. Réessaie.' });
+      afficherMenu({ message: 'Le puzzle n’a pas pu s’ouvrir. Réessaie, ou choisis une taille plus petite.' });
       return false;
     }
-    if (!S || montage !== ticket) return false;
+    if (!decoupe || !S || montage !== ticket) return false;
 
     const u = S.ui;
     const bascule = (texte, fn, actif = false, attrs = {}) => {
@@ -215,7 +229,7 @@
     u.compte = el('span', { class: 'pz-hud__val' });
     u.jauge = el('span', { class: 'pz-jauge__plein' });
     u.joueurs = el('ul', { class: 'pz-joueurs', 'aria-label': 'Joueurs', hidden: !multi() });
-    u.modele = el('figure', { class: 'pz-modele', hidden: true }, el('img', { src: urlImage(plan.image), alt: `Modèle : ${G.image(plan.image).nom}` }));
+    u.modele = el('figure', { class: `pz-modele${plan.H > plan.W ? ' pz-modele--portrait' : ''}`, hidden: true }, el('img', { src: urlImage(plan.image), alt: `Modèle : ${G.image(plan.image).nom}` }));
     u.toile = el('div', { class: 'pz-toile' });
     u.fin = el('section', { class: 'pz-fin', hidden: true, 'aria-labelledby': 'pz-fin-titre' });
     u.ranger = bouton('key--secondaire key--compact pz-outil', 'Ranger', ranger, { title: 'Étaler les pièces seules autour du cadre' });
@@ -245,9 +259,10 @@
         'Glisse une pièce pour la poser, glisse le fond pour te déplacer, molette ou deux doigts pour zoomer. Au clavier : N et P choisissent une pièce, les flèches la déplacent, Entrée la pose, + et − zooment.'));
     monter(jeu, false);
     S.plateau = granPuzzlePlateau.creer({
-      conteneur: u.toile, etat: S.etat, image: img,
+      conteneur: u.toile, etat: S.etat, image: img, decoupe,
       libelle: `Plateau du puzzle ${G.image(plan.image).nom}`,
       nomDe, couleurDe,
+      tenusIds: () => [...S.tenus.keys()],
       tenuPar: (id) => { const t = S.tenus.get(id); return t ? t.pid : null; },
       peutJouer, onPrise, onBouge, onDepot, onAnnonce: annoncer,
     });
@@ -290,7 +305,7 @@
     return !t || Date.now() - t.at >= VOL_MS || Date.now() - t.depuis >= VOL_MAX_MS;
   }
   function onPrise(id, piece) { if (multi()) envoyerPrise(id, piece); }
-  function onBouge(id, dx, dy) { if (multi()) envoyerPosition(id, dx, dy); else planifierSauvegarde(); }
+  function onBouge(id, dx, dy) { if (multi()) envoyerPosition(id, dx, dy); } // en solo, on sauvegarde au dépôt
   function onDepot(id, dx, dy) {
     if (multi()) { envoyerDepot(id, dx, dy); return; }
     const r = G.deposer(S.etat, id, dx, dy);
@@ -336,7 +351,8 @@
   function sauver() {
     clearTimeout(S.sauveTimer); S.sauveTimer = 0;
     if (multi() || S.ecran !== 'jeu' || !S.etat || S.etat.fini) return;
-    ecrire(CLE_PARTIE, { ...G.exporter(S.etat), temps: tempsEcoule(), maj: Date.now() }); // maj : prévient toujours les autres onglets
+    const ok = ecrire(CLE_PARTIE, { ...G.exporter(S.etat), temps: tempsEcoule(), maj: Date.now() }); // maj : prévient toujours les autres onglets
+    if (!ok && !S.sauveEchec) { S.sauveEchec = true; granUI.toast('Ton navigateur refuse la sauvegarde : ce puzzle sera perdu si tu fermes la page.', { type: 'erreur' }); }
   }
   function planifierSauvegarde() { if (!S.sauveTimer) S.sauveTimer = setTimeout(sauver, 400); }
   function pauser() { S.temps = tempsEcoule(); S.depuis = 0; }
@@ -439,7 +455,7 @@
     const u = S.ui;
     const hote = estHote();
     u.liste = el('ul', { class: 'pz-joueurs' });
-    u.sel = selecteur({ valeur: S.st.config, fige: !hote, onChange: (v) => { choix = v; ecrire(CLE_CHOIX, v); socket.emit('pz:config', v); } });
+    u.sel = selecteur({ valeur: S.st.config, fige: !hote, salle: true, onChange: (v) => { choix = v; ecrire(CLE_CHOIX, v); socket.emit('pz:config', v); } });
     monter(el('div', { class: 'pz-ecran' },
       el('h1', { class: 'pz-titre pz-titre--salon' }, 'Puzzle à plusieurs'),
       el('div', { class: 'pz-code-bloc' },
@@ -472,12 +488,15 @@
   /* ---------- Salle : gestes ---------- */
   function demanderSync() {
     if (!multi() || S.syncTimer) return;
-    const attente = Math.max(0, 2500 - (Date.now() - S.syncAt));
+    // Un seul état complet à la fois (100 Ko à 5000 pièces) : sans réponse, on ne redemande qu'après 15 s.
+    const attente = Math.max(0, (S.syncEnVol ? 15000 : 2500) - (Date.now() - S.syncAt));
     S.syncTimer = setTimeout(() => {
       S.syncTimer = 0;
       if (!multi()) return;
       S.syncAt = Date.now();
+      S.syncEnVol = true;
       socket.emit('pz:sync', {});
+      demanderSync(); // relance dans 15 s si le serveur n'a pas répondu (annulée par l'état reçu)
     }, attente);
   }
   // Un geste = { id, piece, fini } : la prise peut être refusée, ou tomber sur un groupe qui vient de changer d'identifiant.
@@ -548,6 +567,8 @@
   /* ---------- Salle : état ---------- */
   async function appliquerEtat(st, { focus = true } = {}) {
     const avant = S.st ? S.st.phase : null;
+    S.syncEnVol = false;
+    clearTimeout(S.syncTimer); S.syncTimer = 0; // cet état répond à toute demande en attente
     S.st = st;
     S.rev = Number.isInteger(st.rev) ? st.rev : 0;
     if (!st.contribs) st.contribs = {};
@@ -666,7 +687,7 @@
       if (!g || g.fixe || !t) return;
       t.at = Date.now();
       g.dx = d.dx; g.dy = d.dy;
-      if (S.plateau) S.plateau.peindre();
+      if (S.plateau) S.plateau.peindreTenues();
     },
     'pz:release': (d) => {
       if (!enJeuMulti()) return;

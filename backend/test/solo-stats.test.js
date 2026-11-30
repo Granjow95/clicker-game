@@ -42,9 +42,12 @@ test("solo_result : compte requis, liste blanche, score plafonné, meta nettoyé
   c.emit("solo_result", { game: "__proto__", score: 5 });
   c.emit("solo_result", { game: "echo", score: 7, won: true, rounds: 1, meta: { mode: "chrono", bad: { x: 1 } } });
   c.emit("solo_result", { game: "frappe", score: 5e6, won: false });
+  c.emit("solo_result", { game: "puzzle", score: 6000, won: true, meta: { image: "sieste", taille: "legende" } });
+  c.emit("solo_result", { game: "puzzle", score: 6000, won: true, meta: { image: "x", taille: "legende" } }); // puzzle inconnu
   await wait(300);
-  assert.equal(inserts.length, 2);
-  assert.deepEqual(inserts.map((r) => r.game), ["echo", "frappe"]);
+  assert.equal(inserts.length, 3);
+  assert.deepEqual(inserts.map((r) => r.game), ["echo", "frappe", "puzzle"]);
+  assert.equal(inserts[2].score, 5035);
   assert.equal(inserts[0].user_id, U1);
   assert.equal(inserts[0].score, 7);
   assert.equal(inserts[0].won, true);

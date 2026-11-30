@@ -1,6 +1,6 @@
 const crypto = require("crypto");
 const { createRoomRegistry } = require("../lib/rooms");
-const { clean, createRateLimiter } = require("../lib/util");
+const { clean, createRateLimiter, requestIp, wideKey } = require("../lib/util");
 const { hasDistinctAccounts } = require("../lib/results");
 const { MAX_PUZZLE_PLAYERS } = require("../config");
 const G = require("../lib/puzzle-logique");
@@ -9,16 +9,31 @@ const G = require("../lib/puzzle-logique");
 // Un groupe pris par un joueur est verrouillé pour les autres jusqu'au dépôt, au départ du joueur, ou après HOLD_MS sans bouger.
 const HOLD_MS = 15000;
 const HOLD_MAX = 6; // un même geste ne dépasse jamais HOLD_MAX * HOLD_MS, même si la pièce bouge sans arrêt
+const MAX_PIECES = 200000; // total des grands puzzles ouverts, toutes salles : borne la mémoire du serveur (environ 70 Mo)
+// Grands puzzles ouverts par une même IP (et par un même réseau IPv6 /48) : le plafond global ne se laisse pas remplir par un seul.
+const MAX_BIG_PER_IP = 3;
+const MAX_BIG_PER_WIDE = 8;
+// Plafond global atteint : on ferme d'abord les grands puzzles oubliés (jamais avant, on peut laisser une partie ouverte).
+const IDLE_MS = 30 * 60 * 1000;
+const DONE_IDLE_MS = 2 * 60 * 1000;
+const TIDY_MS = 2000;
+const BIG_MS = 10000; // entre deux envois complets (lancement, rangement) d'un grand puzzle
 const DEFAULT_CONFIG = { image: G.IMAGES[0].id, taille: "petit" };
 
 const ERRORS = {
   invalid: "Requête invalide.",
   not_host: "Seul l'hôte peut faire cela.",
   bad_phase: "Action impossible à cette étape de la partie.",
+  too_many_pieces: "Trop de grands puzzles sont en cours sur le serveur. Choisis une taille plus petite.",
+  too_many_big: "Trop de grands puzzles sont déjà ouverts depuis ta connexion. Choisis une taille plus petite.",
+  closed_idle: "Ce puzzle a été fermé : personne n'y touchait plus et le serveur manquait de place.",
   rate_limited: "Doucement : réessaie dans un instant.",
 };
 
 function createPuzzle(io, results, opts = {}) {
+  const maxPieces = opts.maxPieces || MAX_PIECES;
+  const maxBigPerIp = opts.maxBigPerIp || MAX_BIG_PER_IP;
+  const idleMs = opts.idleMs || IDLE_MS;
   const holdMs = opts.holdMs || HOLD_MS;
 
   function initState(room) {
@@ -32,6 +47,10 @@ function createPuzzle(io, results, opts = {}) {
       st.startedAt = 0;
       st.durationMs = 0;
       st.tidyAt = 0;
+      st.bigAt = 0; // dernier état complet d'un grand puzzle envoyé à tous (lancement ou rangement)
+      st.activeAt = 0; // dernier geste
+      st.opener = null; // { ip, wide } de celui qui a lancé, si l'adresse est sûre
+      st.allowHeavy = createRateLimiter({ capacity: 3, perSecond: 1 / 3 }); // lancer, ranger : jusqu'à 5000 pièces placées et envoyées à tous
       st.rev = 0; // +1 à chaque dépôt ou lâcher : un trou chez un client lui fait redemander l'état (pz:sync)
     }
     return st;
@@ -94,14 +113,59 @@ function createPuzzle(io, results, opts = {}) {
     if (h && g) reg.toRoom(room, "release", { id, pid: h.pid, dx: g.dx, dy: g.dy, rev: ++st.rev });
   }
 
-  function start(room) {
+  const big = (st) => !!st.jeu && st.jeu.plan.n > G.PETIT;
+  const bigRooms = () => [...reg._rooms.values()].filter((r) => big(r.state));
+  const piecesOuvertes = () => bigRooms().reduce((n, r) => n + r.state.jeu.plan.n, 0);
+  function toLobby(room) {
     const st = room.state;
+    st.phase = "lobby";
+    st.jeu = null;
+    st.opener = null;
+    st.held.clear();
+    st.contribs = Object.create(null);
+  }
+  // Ferme les grands puzzles oubliés, du plus ancien au plus récent, jusqu'à avoir la place.
+  function reclaim(need) {
+    const now = Date.now();
+    const old = bigRooms()
+      .filter((r) => now - r.state.activeAt > (r.state.phase === "done" ? Math.min(DONE_IDLE_MS, idleMs) : idleMs))
+      .sort((a, b) => a.state.activeAt - b.state.activeAt);
+    const free = maxPieces - piecesOuvertes() + old.reduce((n, r) => n + r.state.jeu.plan.n, 0);
+    if (free < need) return; // fermer des parties ne suffirait pas : on n'en ferme aucune
+    for (const r of old) {
+      if (piecesOuvertes() + need <= maxPieces) return;
+      toLobby(r);
+      broadcast(r);
+      reg.toRoom(r, "error", { code: "closed_idle", message: ERRORS.closed_idle });
+    }
+  }
+  // Rend un code d'erreur, ou null si la partie est lancée.
+  function start(room, socket) {
+    const st = room.state;
+    const { n } = G.plan(st.config.image, st.config.taille);
+    st.opener = null;
+    if (n > G.PETIT) { // les petites tailles passent toujours
+      if (Date.now() - st.bigAt < BIG_MS) return "rate_limited";
+      const { ip, sure } = requestIp(socket.handshake.headers, socket.handshake.address);
+      if (sure) {
+        const wide = wideKey(ip);
+        const others = bigRooms().map((r) => r.state.opener).filter(Boolean);
+        if (others.filter((o) => o.ip === ip).length >= maxBigPerIp) return "too_many_big";
+        if (wide && others.filter((o) => o.wide === wide).length >= MAX_BIG_PER_WIDE) return "too_many_big";
+        st.opener = { ip, wide };
+      }
+      if (piecesOuvertes() + n > maxPieces) reclaim(n);
+      if (piecesOuvertes() + n > maxPieces) { st.opener = null; return "too_many_pieces"; }
+    }
     st.jeu = G.nouvelle(st.config.image, st.config.taille, crypto.randomInt(G.MAX_GRAINE));
     st.held.clear();
     st.contribs = Object.create(null);
     st.startedAt = Date.now();
     st.durationMs = 0;
+    st.activeAt = Date.now();
+    if (big(st)) st.bigAt = st.activeAt;
     st.phase = "play";
+    return null;
   }
 
   function finish(room) {
@@ -111,7 +175,7 @@ function createPuzzle(io, results, opts = {}) {
     st.held.clear();
     if (!results || typeof results.record !== "function") return;
     // Coopératif : une ligne par compte présent qui a emboîté au moins une pièce.
-    const verified = hasDistinctAccounts(room.players); // seul dans sa salle, rien n'empêche un script de tout poser
+    const verified = hasDistinctAccounts(room.players.filter((p) => st.contribs[p.pid])); // seul, rien n'empêche un script de tout poser
     const seen = new Set();
     const helpers = Object.keys(st.contribs).length;
     for (const p of room.players) {
@@ -133,6 +197,7 @@ function createPuzzle(io, results, opts = {}) {
   function register(socket) {
     reg.register(socket);
     const allowSync = createRateLimiter({ capacity: 4, perSecond: 0.5 });
+    const allowSyncBig = createRateLimiter({ capacity: 2, perSecond: 1 / 8 }); // 100 Ko par état au-delà de 350 pièces
     const allowState = createRateLimiter({ capacity: 8, perSecond: 2 }); // actions de l'hôte : état complet envoyé à toute la salle
     const fail = (code) => {
       socket.emit("pz:error", { code, message: ERRORS[code] || ERRORS.invalid });
@@ -178,7 +243,9 @@ function createPuzzle(io, results, opts = {}) {
       const c = hostCtx();
       if (!c) return;
       if (c.st.phase !== "lobby") return fail("bad_phase");
-      start(c.room);
+      if (!c.st.allowHeavy()) return fail("rate_limited");
+      const refused = start(c.room, socket);
+      if (refused) return fail(refused);
       broadcast(c.room);
     });
 
@@ -187,10 +254,7 @@ function createPuzzle(io, results, opts = {}) {
       const c = hostCtx();
       if (!c) return;
       if (c.st.phase === "lobby") return fail("bad_phase");
-      c.st.phase = "lobby";
-      c.st.jeu = null;
-      c.st.held.clear();
-      c.st.contribs = Object.create(null);
+      toLobby(c.room);
       broadcast(c.room);
     });
 
@@ -199,8 +263,9 @@ function createPuzzle(io, results, opts = {}) {
       const c = hostCtx();
       if (!c) return;
       if (c.st.phase !== "play") return fail("bad_phase");
-      if (Date.now() - c.st.tidyAt < 2000) return fail("rate_limited");
+      if (Date.now() - (big(c.st) ? c.st.bigAt : c.st.tidyAt) < (big(c.st) ? BIG_MS : TIDY_MS) || !c.st.allowHeavy()) return fail("rate_limited");
       c.st.tidyAt = Date.now();
+      if (big(c.st)) c.st.bigAt = c.st.tidyAt;
       G.ranger(c.st.jeu, crypto.randomInt(G.MAX_GRAINE), c.st.held);
       broadcast(c.room);
     });
@@ -252,6 +317,7 @@ function createPuzzle(io, results, opts = {}) {
         reg.toRoom(c.room, "release", { id: d.id, pid: c.player.pid, dx: g.dx, dy: g.dy, rev: ++c.st.rev });
         return answer(ack, { ok: false });
       }
+      c.st.activeAt = Date.now();
       if (r.joints) {
         const mine = c.st.contribs[c.player.pid] || (c.st.contribs[c.player.pid] = { username: c.player.username, n: 0 });
         mine.n += r.joints;
@@ -268,6 +334,8 @@ function createPuzzle(io, results, opts = {}) {
     on("pz:sync", () => {
       const cur = reg.bySocket(socket);
       if (!cur || !allowSync()) return;
+      if (big(initState(cur.room)) && !allowSyncBig()) return;
+      if (socket.conn.writeBuffer.length > 20) return; // il n'a pas fini de recevoir : inutile d'empiler
       reg.toPlayer(cur.player, "state", view(cur.room));
     });
   }
