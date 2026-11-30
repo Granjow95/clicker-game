@@ -108,10 +108,10 @@ test("points 10 / 5 / 0, accents et casse", async () => {
   const L = (await once(cs[0], "pb:round_start")).letter;
   const l = L.toLowerCase();
   const full = (...cells) => [...cells, ...Array(6 - cells.length).fill("")];
-  // cat0 : « Élan » et « elan » partagés ; cat1 : unique ; cat2 : invalide pour C.
+  // cat0 : « Élan » et « elan » partagés ; cat1 : unique ; cat2 : invalide pour C (Z n'est jamais tiré, quelle que soit la lettre).
   const a0 = full(`${L}Élan`, `${L}solo`, `${L}pareil`);
   const a1 = full(`${l}elan`, `${L}autre`, `${L}pareil`);
-  const a2 = full(`${L}ÉLAN`, `${L}troisieme`, "mauvaise");
+  const a2 = full(`${L}ÉLAN`, `${L}troisieme`, "zzz");
   cs[1].emit("pb:answers", { answers: a1 });
   cs[2].emit("pb:answers", { answers: a2 });
   await wait(50);
