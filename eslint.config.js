@@ -17,7 +17,7 @@ const SHARED_GLOBALS = {
 };
 
 module.exports = [
-  { ignores: ["**/node_modules/**", "gran-games-design/**", "design/**"] },
+  { ignores: ["**/node_modules/**", "gran-games-design/**", "design/**", "dist/**", ".claude/**"] },
   {
     // Client : scripts classiques partageant des globales (voir config.js)
     files: ["javascript/**/*.js"],
@@ -28,8 +28,17 @@ module.exports = [
     },
     rules: {
       "no-undef": "error",
-      "no-unused-vars": "off", // les fonctions sont appelées depuis index.html (onclick)
+      "no-unused-vars": "off", // des fonctions sont appelées depuis d'autres scripts
       "no-redeclare": ["error", { builtinGlobals: false }],
+      // XSS : pas de HTML construit en texte, pas de code construit en texte (la CSP de netlify.toml l'interdit aussi).
+      "no-eval": "error",
+      "no-implied-eval": "error",
+      "no-new-func": "error",
+      "no-script-url": "error",
+      "no-restricted-properties": ["error",
+        ...["innerHTML", "outerHTML", "insertAdjacentHTML", "srcdoc", "createContextualFragment", "setHTMLUnsafe"].map((property) => ({ property, message: "Utiliser granUI.el() ou textContent." })),
+        { object: "document", property: "write", message: "Utiliser granUI.el()." },
+      ],
     },
   },
   {

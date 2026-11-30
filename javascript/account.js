@@ -26,7 +26,7 @@ const granAccount = (() => {
   /* ---------- Outils ---------- */
   function svg(markup) {
     const t = document.createElement('template');
-    t.innerHTML = markup; // constantes uniquement
+    t.innerHTML = markup; // eslint-disable-line no-restricted-properties -- constantes de ce fichier uniquement
     return t.content.firstElementChild;
   }
   const iconClose = () => svg('<svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square"><path d="M2 2l10 10M12 2 2 12"></path></svg>');

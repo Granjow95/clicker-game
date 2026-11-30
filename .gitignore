@@ -1,4 +1,11 @@
 node_modules/
+# Secrets : jamais dans git (seul le modèle sans valeur est suivi)
 .env
+.env.*
+!.env.example
+*.pem
+*.key
 .claude/settings.local.json
+.claude/worktrees/
 .superpowers/
+dist/

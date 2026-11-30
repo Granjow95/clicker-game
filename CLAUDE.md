@@ -17,7 +17,7 @@ Sous-agents définis dans `.claude/agents/`.
 ## Commandes
 
 - `npm install` (racine) puis `npm run check` : ESLint (client + serveur) et `node --check` du backend.
-- `npm test` : tests du backend (`node:test` + `socket.io-client`, vrai serveur sur port aléatoire). Il fixe `ROOM_IP_ACTIONS_PER_MIN` et `ROOM_IP_MAX_ROOMS` (limiteur par IP des salles). Utiles en test : `IMP_WHITE_GUESS_MS`, `IMP_TURN_TIMER_MS`, `RESUME_GRACE_MS`.
+- `npm test` : tests du backend (`node:test` + `socket.io-client`, vrai serveur sur port aléatoire). Il fixe `ROOM_IP_ACTIONS_PER_MIN`, `ROOM_IP_MAX_ROOMS`, `ROOM_IP_MAX_FAILS` (limiteurs par IP des salles), `CONN_IP_MAX` et `CONN_IP_PER_MIN` (connexions par IP). Utiles en test : `IMP_WHITE_GUESS_MS`, `IMP_TURN_TIMER_MS`, `RESUME_GRACE_MS`.
 - Backend : `cd backend && npm start`. Variables : `PORT`, `ALLOWED_ORIGINS` (origines CORS séparées par des virgules), `NODE_ENV=production` ou `RENDER` défini (désactive l'accès localhost).
 
 ## Conventions
@@ -35,3 +35,6 @@ Sous-agents définis dans `.claude/agents/`.
 - États serveur dans des dictionnaires sans prototype (`Object.create(null)`), un socket = une salle par jeu.
 - Imposteur : `impostorId` et `whiteId` sont des `pid`, jamais divulgués avant `reveal_results` ; Mr White à partir de 4 joueurs. La phase de manche (`hints` / `voting` / `white_guess` / `revealed`) est vérifiée côté serveur ; le départ définitif d'un joueur en cours de manche est géré dans `onPlayerRemove` (crochet `onRemove` du registre).
 - Spy Names : la clé (couleur des cartes non retournées) n'est envoyée qu'aux chefs espions ; chaque joueur reçoit sa propre vue (`sn:state`, `viewFor`), jamais un état commun diffusé à la salle. Tour, rôle (chef ou agent) et nombre d'essais sont vérifiés côté serveur.
+- Sécurité du front : Netlify ne publie que `dist/` (`netlify.toml`). La CSP interdit tout script et tout `onclick=` inline : brancher les boutons en JS (karaoké : `data-kk-action`). Tout nouvel hôte (API, script, iframe) s'ajoute à la CSP, les scripts externes avec version exacte et SRI. `backend/test/securite.test.js` vérifie tout cela.
+- IP d'un client : toujours `clientIp(socket)`, `httpIp(req)` ou `requestIp()` (`backend/lib/util.js`), jamais `req.ip` ni `X-Forwarded-For` lu à la main. Un plafond qui peut bloquer des joueurs ne s'applique que si `sure` est vrai.
+- Supabase : chaque migration donne ses droits explicitement (`grant`), au plus juste ; le client n'écrit que `profiles (username, avatar_url, updated_at)` et ne supprime que ses `game_results`.

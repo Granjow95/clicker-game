@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://cdn.socket.io" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=Jersey+10&display=swap" />
     <!-- Polices des cartouches (accueil) : feuille non bloquante, chargée après le premier rendu -->
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Special+Elite&family=Shrikhand&family=Bungee&family=Anton&family=VT323&display=swap" media="print" onload="this.media='all'" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Special+Elite&family=Shrikhand&family=Bungee&family=Anton&family=VT323&display=swap" media="print" data-police-differee />
     <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Special+Elite&family=Shrikhand&family=Bungee&family=Anton&family=VT323&display=swap" /></noscript>
     <link rel="stylesheet" href="styles/base.css" />
     <link rel="stylesheet" href="styles/main-menu.css" />
@@ -572,11 +572,11 @@
         <h1 class="kar-titre">Karaoké</h1>
         <p class="kar-intro">Les paroles défilent en rythme. Toi, tu chantes. Les autres subissent.</p>
         <div class="kar-billets">
-          <button type="button" class="key billet billet--solo" onclick="karaokeStartSolo()">
+          <button type="button" class="key billet billet--solo" data-kk-action="karaokeStartSolo">
             <span class="billet__nom">Solo</span>
             <span class="billet__texte">Toi et ta salle de bain. Musique complète, instrumentale ou a cappella.</span>
           </button>
-          <button type="button" class="key billet billet--salle" onclick="karaokeShowRoom()">
+          <button type="button" class="key billet billet--salle" data-kk-action="karaokeShowRoom">
             <span class="billet__nom">Salle</span>
             <span class="billet__texte">Un code, des amis, un seul micro. L'hôte choisit la chanson et fait défiler.</span>
           </button>
@@ -586,7 +586,7 @@
       <!-- ====== KARAOKÉ : lobby multijoueur ====== -->
       <div id="karaoke-room" class="kar-ecran" style="display:none">
         <div class="kar-barre">
-          <button type="button" class="key key--retour" onclick="karaokeBackToMode()">
+          <button type="button" class="key key--retour" data-kk-action="karaokeBackToMode">
             <svg aria-hidden="true" width="16" height="16" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square"><path d="M11 3 5 9l6 6"></path></svg>
             Modes
           </button>
@@ -601,7 +601,7 @@
               <span class="kar-code__label">Code de la salle</span>
               <strong id="kk-room-code-text" class="kar-code__valeur"></strong>
             </div>
-            <button type="button" class="key key--compact key--principal kk-copy-btn" onclick="kk_copyLink()">Copier le lien</button>
+            <button type="button" class="key key--compact key--principal kk-copy-btn" data-kk-action="kk_copyLink">Copier le lien</button>
           </div>
           <h2 id="kk-players-title" class="kar-sous-titre">Dans la salle</h2>
           <ul id="kk-players-list" class="joueurs kar-joueurs" aria-labelledby="kk-players-title"></ul>
@@ -609,8 +609,8 @@
           <!-- Panneau hôte -->
           <div id="kk-host-panel" class="kar-hote">
             <p id="kk-selected-song-display" class="kar-chanson-choisie"></p>
-            <button type="button" id="kk-select-btn" class="key key--secondaire" onclick="karaokeGoSelectSong()">Choisir une musique</button>
-            <button type="button" id="kk-start-btn" class="key key--principal" onclick="karaokeMultiStart()">Démarrer le karaoké</button>
+            <button type="button" id="kk-select-btn" class="key key--secondaire" data-kk-action="karaokeGoSelectSong">Choisir une musique</button>
+            <button type="button" id="kk-start-btn" class="key key--principal" data-kk-action="karaokeMultiStart">Démarrer le karaoké</button>
           </div>
 
           <!-- Message invité : projecteur + micro pixel -->
@@ -626,7 +626,7 @@
       <!-- ====== KARAOKÉ : sélection de musique ====== -->
       <div id="karaoke-select" class="kar-ecran" style="display:none">
         <div class="kar-barre">
-          <button type="button" class="key key--retour" onclick="karaokeBackFromSelect()">
+          <button type="button" class="key key--retour" data-kk-action="karaokeBackFromSelect">
             <svg aria-hidden="true" width="16" height="16" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square"><path d="M11 3 5 9l6 6"></path></svg>
             Retour
           </button>
@@ -682,13 +682,13 @@
         <div class="projecteur scene__faisceau" aria-hidden="true"></div>
 
         <header class="scene__tete">
-          <button type="button" onclick="karaokeExitGame()" class="key key--compact">
+          <button type="button" data-kk-action="karaokeExitGame" class="key key--compact">
             <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square"><path d="M2 2l10 10M12 2 2 12"></path></svg>
             Quitter
           </button>
           <h1 id="kk-song-title-bar" class="scene__titre"></h1>
           <span id="kk-line-counter" class="scene__compteur"></span>
-          <button type="button" id="kk-change-btn" onclick="karaokeChangeSong()" class="key key--compact key--secondaire" hidden>Changer de musique</button>
+          <button type="button" id="kk-change-btn" data-kk-action="karaokeChangeSong" class="key key--compact key--secondaire" hidden>Changer de musique</button>
         </header>
 
         <div class="kk-stage scene__paroles" aria-live="polite">
@@ -699,18 +699,18 @@
 
         <footer class="scene__pied">
           <div id="kk-controls" class="scene__controles">
-            <button type="button" id="kk-prev-btn" onclick="karaokeAdvance('prev')" class="key kar-ctrl">
+            <button type="button" id="kk-prev-btn" data-kk-action="karaokeAdvance" data-kk-arg="prev" class="key kar-ctrl">
               <svg aria-hidden="true" width="14" height="14" viewBox="0 0 7 7" shape-rendering="crispEdges"><path d="M5 0h1v7H5V6H4V5H3V4H2V3h1V2h1V1h1z" fill="currentColor"></path></svg>
               Précédente
             </button>
-            <button type="button" id="kk-play-btn" onclick="karaokeToggleAutoPlay()" class="key key--principal kar-ctrl kar-ctrl--auto" aria-pressed="false">Auto</button>
-            <button type="button" id="kk-next-btn" onclick="karaokeAdvance('next')" class="key kar-ctrl">
+            <button type="button" id="kk-play-btn" data-kk-action="karaokeToggleAutoPlay" class="key key--principal kar-ctrl kar-ctrl--auto" aria-pressed="false">Auto</button>
+            <button type="button" id="kk-next-btn" data-kk-action="karaokeAdvance" data-kk-arg="next" class="key kar-ctrl">
               Suivante
               <svg aria-hidden="true" width="14" height="14" viewBox="0 0 7 7" shape-rendering="crispEdges"><path d="M1 0h1v1h1v1h1v1h1v1H4v1H3v1H2v1H1z" fill="currentColor"></path></svg>
             </button>
           </div>
           <div id="kk-son" class="kar-son" hidden>
-            <button type="button" id="kk-mute-btn" class="key key--compact kar-son__muet" aria-pressed="false" onclick="karaokeToggleMute()">Couper le son</button>
+            <button type="button" id="kk-mute-btn" class="key key--compact kar-son__muet" aria-pressed="false" data-kk-action="karaokeToggleMute">Couper le son</button>
             <label class="kar-son__volume">
               <span class="kar-son__libelle">Volume</span>
               <input id="kk-volume" type="range" min="0" max="100" step="5" value="80" />
@@ -731,8 +731,8 @@
             <div class="kar-fin__barres" aria-hidden="true"><span></span><span></span><span></span></div>
           </div>
           <div id="kk-end-actions" class="kar-fin__actions">
-            <button type="button" onclick="karaokeRestartSong()" class="key key--principal">Recommencer</button>
-            <button type="button" onclick="karaokeChangeSong()" class="key key--secondaire">Changer de musique</button>
+            <button type="button" data-kk-action="karaokeRestartSong" class="key key--principal">Recommencer</button>
+            <button type="button" data-kk-action="karaokeChangeSong" class="key key--secondaire">Changer de musique</button>
           </div>
         </div>
       </div>
@@ -743,9 +743,9 @@
         <div class="fenetre__corps">
           <p>La chanson est en cours. Si tu pars, tu pourras revenir dans la salle pendant 2 minutes.</p>
           <div class="kar-garde__actions">
-            <button type="button" class="key key--principal" onclick="kk_gardeChoix('rester')">Rester</button>
-            <button type="button" class="key key--secondaire" onclick="kk_gardeChoix('quitter')">Quitter (retour possible 2 min)</button>
-            <button type="button" class="key key--fantome" onclick="kk_gardeChoix('abandonner')">Abandonner</button>
+            <button type="button" class="key key--principal" data-kk-action="kk_gardeChoix" data-kk-arg="rester">Rester</button>
+            <button type="button" class="key key--secondaire" data-kk-action="kk_gardeChoix" data-kk-arg="quitter">Quitter (retour possible 2 min)</button>
+            <button type="button" class="key key--fantome" data-kk-action="kk_gardeChoix" data-kk-arg="abandonner">Abandonner</button>
           </div>
         </div>
       </dialog>

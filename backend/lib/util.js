@@ -1,3 +1,6 @@
+const net = require("node:net");
+const { IS_PROD } = require("../config");
+
 // Nettoie une entrée texte venant d'un client : type, caractères de contrôle et invisibles
 // (largeur nulle, marques et contrôles de direction, BOM), longueur.
 function clean(value, max) {
@@ -45,16 +48,51 @@ function createKeyedLimiter({ max, windowMs }) {
     h.count++;
     return h.count <= max;
   }
+  // Vrai si la clé a déjà épuisé son quota, sans rien compter (limite sur les échecs seulement).
+  allow.blocked = (key) => {
+    const h = hits.get(key);
+    return !!h && Date.now() - h.start <= windowMs && h.count >= max;
+  };
   allow.delete = (key) => hits.delete(key);
   allow.size = () => hits.size;
   return allow;
 }
 
-// IP du client : derrière le proxy Render (trust proxy = 1), dernière entrée de X-Forwarded-For ; sinon l'adresse du handshake.
-function clientIp(socket) {
-  const xff = String(socket.handshake?.headers?.["x-forwarded-for"] || "").split(",").pop().trim();
-  return xff || socket.handshake?.address || "?";
+// En IPv6 un particulier dispose d'un /64 entier : on compte par préfixe, sinon il suffit de changer d'adresse.
+function ipKey(value) {
+  let ip = String(value || "").trim().toLowerCase();
+  const mapped = ip.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
+  if (mapped) ip = mapped[1];
+  const family = net.isIP(ip);
+  if (!family) return null;
+  if (family === 4) return ip;
+  const [head, tail] = ip.split("%")[0].split("::");
+  const left = head ? head.split(":") : [];
+  const right = tail ? tail.split(":") : [];
+  const groups = tail === undefined ? left : [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill("0"), ...right];
+  return `${groups.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, "")).join(":")}::/64`;
 }
+
+// Réseau plus large d'une clé IPv6 (/48 : un tunnel gratuit en donne un entier) ; null en IPv4.
+const wideKey = (key) => (String(key).endsWith("::/64") ? `${key.split("::")[0].split(":").slice(0, 3).join(":")}::/48` : null);
+
+let warned = false;
+// IP du client d'après la requête HTTP ({ headers }, adresse du socket réseau).
+// Render est derrière Cloudflare, qui écrase toujours CF-Connecting-IP : un client ne peut pas la falsifier.
+// Ailleurs cet en-tête n'est pas fiable : on garde la dernière entrée de X-Forwarded-For (ajoutée par le proxy).
+// `sure` : faux en production sans CF-Connecting-IP (l'adresse peut être celle d'un proxy commun à tous les joueurs).
+function requestIp(headers = {}, address = "", { onRender = !!process.env.RENDER, isProd = IS_PROD } = {}) {
+  const cf = onRender ? ipKey(headers["cf-connecting-ip"]) : null;
+  if (cf) return { ip: cf, sure: true };
+  if (isProd && !warned) {
+    warned = true;
+    console.warn("IP des clients incertaine (pas de CF-Connecting-IP) : plafonds par IP remplacés par un plafond global.");
+  }
+  const xff = String(headers["x-forwarded-for"] || "").split(",").pop().trim();
+  return { ip: ipKey(xff) || ipKey(address) || xff || address || "?", sure: !isProd };
+}
+const clientIp = (socket) => requestIp(socket.handshake?.headers, socket.handshake?.address).ip;
+const httpIp = (req) => requestIp(req.headers, req.socket?.remoteAddress).ip;
 
 // Code de salle : majuscules, uniquement A-Z, 4 consonnes autorisées ; sinon null.
 function normalizeCode(value) {
@@ -81,4 +119,4 @@ function normalizeWord(value) {
   return stripped || s;
 }
 
-module.exports = { clean, clampInt, createRateLimiter, createKeyedLimiter, clientIp, normalizeCode, normalizeWord };
+module.exports = { clean, clampInt, createRateLimiter, createKeyedLimiter, clientIp, httpIp, requestIp, ipKey, wideKey, normalizeCode, normalizeWord };

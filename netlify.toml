@@ -1,0 +1,32 @@
+# Publication Netlify : uniquement le front (index.html, javascript/, styles/). Le backend, la doc, les notes et tout
+# fichier .env restent hors ligne. Les en-têtes ci-dessous sont vérifiés par backend/test/securite.test.js.
+[build]
+  publish = "dist"
+  command = "rm -rf dist && mkdir dist && cp -r index.html javascript styles dist/ && ! find dist -name '.*' -mindepth 1 | grep -q ."
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    # Scripts : le site et trois fichiers externes précis. Aucun script inline, aucun eval.
+    # style-src 'unsafe-inline' : attributs style="" de l'interface (aucune exécution de code possible).
+    # img-src https: : avatars et pochettes venant de n'importe quel hôte.
+    Content-Security-Policy = """\
+      default-src 'none'; \
+      script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js https://cdn.socket.io/4.7.2/socket.io.min.js https://www.youtube.com/iframe_api https://www.youtube.com/s/player/; \
+      style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; \
+      font-src https://fonts.gstatic.com; \
+      img-src 'self' https: data:; \
+      connect-src 'self' https://granjow.onrender.com wss://granjow.onrender.com https://khlunomnidzgjisujioh.supabase.co https://api.deezer.com https://api.lyrics.ovh https://itunes.apple.com https://lrclib.net; \
+      frame-src https://www.youtube.com; \
+      form-action 'self'; \
+      base-uri 'none'; \
+      object-src 'none'; \
+      frame-ancestors 'none'; \
+      upgrade-insecure-requests"""
+    X-Frame-Options = "DENY"
+    X-Content-Type-Options = "nosniff"
+    # Pas « no-referrer » : YouTube refuse alors la lecture intégrée (erreur 153).
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), display-capture=()"
+    Cross-Origin-Opener-Policy = "same-origin"
+    Strict-Transport-Security = "max-age=31536000"

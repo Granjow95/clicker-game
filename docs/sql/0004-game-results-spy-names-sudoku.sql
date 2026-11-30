@@ -1,7 +1,6 @@
 -- Migration 0004 : contrainte game_results_game_check avec Spy Names ET Sudoku.
--- À APPLIQUER sur le projet Supabase. Remplace 0003-game-results-spy-names.sql, qui a été écrite en parallèle de
--- 0003-sudoku.sql (appliquée) et retirerait 'sudoku'. Tant qu'elle ne l'est pas, les résultats Spy Names sont
--- rejetés par la base (erreur loguée, partie jamais bloquée).
+-- APPLIQUÉE le 2026-11-29 sur le projet Supabase (migration 0004_game_results_spy_names_sudoku).
+-- Remplace 0003-game-results-spy-names.sql, écrite en parallèle de 0003-sudoku.sql et qui retirerait 'sudoku'.
 
 alter table public.game_results drop constraint game_results_game_check;
 alter table public.game_results add constraint game_results_game_check

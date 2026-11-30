@@ -1,4 +1,4 @@
-const { createKeyedLimiter } = require("./util");
+const { createKeyedLimiter, httpIp } = require("./util");
 const { isOriginAllowed } = require("../config");
 
 const VIDEO_ID = /^[\w-]{11}$/;
@@ -101,12 +101,13 @@ function ytSearchHandler() {
       res.header("Access-Control-Allow-Methods", "GET");
     }
 
-    if (!allow(req.ip)) return res.status(429).json({ videoIds: [], videoId: null, error: "rate_limited" });
+    const ip = httpIp(req);
+    if (!allow(ip)) return res.status(429).json({ videoIds: [], videoId: null, error: "rate_limited" });
 
     const q = (req.query.q || "").toString().slice(0, 200).trim();
     if (!q) return res.json({ videoIds: [], videoId: null });
 
-    const ids = await searchVideoIds(q, 10, { ip: req.ip });
+    const ids = await searchVideoIds(q, 10, { ip });
     if (!ids) return res.status(429).json({ videoIds: [], videoId: null, error: "rate_limited" });
     return res.json({ videoIds: ids, videoId: ids[0] || null });
   };

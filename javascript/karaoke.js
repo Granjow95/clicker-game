@@ -1089,7 +1089,7 @@ function kkEnsureYTHost() {
   }
   if (host.parentNode !== parent) parent.appendChild(host);
   host.style.display = 'block';
-  host.innerHTML = '<div id="kk-yt-player"></div>';
+  host.replaceChildren(kkEl('div', { id: 'kk-yt-player' }));
   return host;
 }
 
@@ -1278,7 +1278,7 @@ function kkDestroyPlayer() {
     kk.ytPlayer = null;
   }
   const host = document.getElementById('kk-yt-host');
-  if (host) { host.style.display = 'none'; host.innerHTML = ''; }
+  if (host) { host.style.display = 'none'; host.replaceChildren(); }
 }
 
 // Arrête tout l'audio : synchro solo, boucle de salle, lecteur.
@@ -1892,3 +1892,28 @@ function kkCleanup() {
   });
   kkApplyVolume();
 })();
+
+/* Boutons du karaoké (index.html) : data-kk-action, lus par une table fermée. Aucun gestionnaire dans le HTML :
+   la CSP (netlify.toml) interdit tout script inline. Les fonctions window.* sont lues au clic. */
+const KK_ACTIONS = {
+  karaokeStartSolo: () => window.karaokeStartSolo(),
+  karaokeShowRoom: () => window.karaokeShowRoom(),
+  karaokeBackToMode: () => window.karaokeBackToMode(),
+  kk_copyLink: () => window.kk_copyLink(),
+  karaokeGoSelectSong: () => window.karaokeGoSelectSong(),
+  karaokeMultiStart: () => window.karaokeMultiStart(),
+  karaokeBackFromSelect: () => window.karaokeBackFromSelect(),
+  karaokeExitGame: () => window.karaokeExitGame(),
+  karaokeChangeSong: () => window.karaokeChangeSong(),
+  karaokeAdvance: (arg) => window.karaokeAdvance(arg),
+  karaokeToggleAutoPlay: () => window.karaokeToggleAutoPlay(),
+  karaokeToggleMute: () => window.karaokeToggleMute(),
+  karaokeRestartSong: () => window.karaokeRestartSong(),
+  kk_gardeChoix: (arg) => window.kk_gardeChoix(arg),
+};
+document.querySelectorAll('[data-kk-action]').forEach((b) => {
+  b.addEventListener('click', () => {
+    const { kkAction, kkArg } = b.dataset;
+    if (Object.hasOwn(KK_ACTIONS, kkAction)) KK_ACTIONS[kkAction](kkArg);
+  });
+});

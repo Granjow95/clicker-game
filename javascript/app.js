@@ -3,6 +3,8 @@
 // arrêter les minuteurs, détruire le lecteur YouTube, appliquer un changement de compte reporté.
 (() => {
   const $ = (id) => document.getElementById(id);
+  // Polices des cartouches : feuille en media="print" (non bloquante), activée ici (pas de onload inline, interdit par la CSP).
+  document.querySelectorAll('link[data-police-differee]').forEach((l) => { l.media = 'all'; });
   const show = (id, display = 'block') => { const n = $(id); if (n) n.style.display = display; };
   const hide = (id) => { const n = $(id); if (n) n.style.display = 'none'; };
 

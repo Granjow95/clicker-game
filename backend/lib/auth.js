@@ -1,4 +1,4 @@
-const { clean, createRateLimiter, createKeyedLimiter } = require("./util");
+const { clean, createRateLimiter, createKeyedLimiter, clientIp } = require("./util");
 const { getSupabase } = require("./supabase");
 
 const MAX_TOKEN = 4096;
@@ -26,9 +26,7 @@ function authMiddleware(getClient = getSupabase) {
       socket.data.authError = true;
       return next();
     }
-    // Derrière le proxy Render (trust proxy = 1) : dernière entrée de X-Forwarded-For = IP vue par le proxy.
-    const xff = String(socket.handshake.headers?.["x-forwarded-for"] || "").split(",").pop().trim();
-    if (!allowTokenIp(xff || socket.handshake.address || "?")) {
+    if (!allowTokenIp(clientIp(socket))) {
       socket.data.authError = true;
       return next();
     }

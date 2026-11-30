@@ -4,13 +4,21 @@
 const granUI = (() => {
   const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+  // Filet de sécurité : jamais de gestionnaire en texte (onclick="..."), de srcdoc ni d'adresse exécutable (javascript:, data:...).
+  function attributSur(nom, valeur) {
+    const n = nom.toLowerCase();
+    if (n.startsWith('on') || n === 'srcdoc') return false;
+    if (!['href', 'src', 'action', 'formaction', 'xlink:href'].includes(n)) return true;
+    try { return ['https:', 'http:', 'file:', 'mailto:'].includes(new URL(String(valeur), document.baseURI).protocol); } catch { return false; }
+  }
+
   /* Crée un élément proprement. el('span', { class: 'badge badge--hote' }, 'Hôte') */
   function el(tag, attrs = {}, ...children) {
     const node = document.createElement(tag);
     for (const [k, v] of Object.entries(attrs)) {
       if (v === false || v == null) continue;
       if (k.startsWith('on') && typeof v === 'function') node.addEventListener(k.slice(2).toLowerCase(), v);
-      else node.setAttribute(k, v === true ? '' : String(v));
+      else if (attributSur(k, v)) node.setAttribute(k, v === true ? '' : String(v));
     }
     for (const c of children.flat()) {
       if (c == null || c === false) continue;

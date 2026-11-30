@@ -34,6 +34,13 @@ module.exports = {
   // Plafonds par IP (surchargeables par env ; en test tout vient de 127.0.0.1).
   ROOM_IP_ACTIONS_PER_MIN: Number.parseInt(process.env.ROOM_IP_ACTIONS_PER_MIN, 10) || 60,
   ROOM_IP_MAX_ROOMS: Number.parseInt(process.env.ROOM_IP_MAX_ROOMS, 10) || 5,
+  // Devinette de codes : codes inconnus, par IP et par 10 minutes (tous jeux confondus) ; quota plus petit par socket,
+  // pour qu'un joueur maladroit se bloque lui-même avant de bloquer les autres joueurs de son réseau.
+  ROOM_IP_MAX_FAILS: Number.parseInt(process.env.ROOM_IP_MAX_FAILS, 10) || 60,
+  ROOM_SOCKET_MAX_FAILS: Number.parseInt(process.env.ROOM_SOCKET_MAX_FAILS, 10) || 15,
+  // Connexions Socket.io : simultanées et nouvelles par minute, par IP (larges : une classe ou une famille partage une IP).
+  CONN_IP_MAX: Number.parseInt(process.env.CONN_IP_MAX, 10) || 60,
+  CONN_IP_PER_MIN: Number.parseInt(process.env.CONN_IP_PER_MIN, 10) || 120,
   MAX_IMPOSTEUR_PLAYERS: 8,
   MAX_KARAOKE_PLAYERS: 10,
   MAX_GRIBOUILLE_PLAYERS: 8,

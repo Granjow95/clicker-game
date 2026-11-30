@@ -1,5 +1,5 @@
 const crypto = require("crypto");
-const { clean, createKeyedLimiter, clientIp, normalizeCode } = require("./util");
+const { clean, createKeyedLimiter, clientIp, requestIp, wideKey, normalizeCode } = require("./util");
 const { resolveUsername: defaultResolveUsername } = require("./pseudos");
 const {
   ROOM_CODE_ALPHABET,
@@ -8,12 +8,22 @@ const {
   MAX_ROOMS,
   ROOM_IP_ACTIONS_PER_MIN,
   ROOM_IP_MAX_ROOMS,
+  ROOM_IP_MAX_FAILS,
+  ROOM_SOCKET_MAX_FAILS,
 } = require("../config");
 
 const MAX_CODE_TRIES = 50;
 
 // Limiteur par IP partagé par tous les registres de jeux (create/join/resume, tous jeux confondus).
 const sharedIpLimiter = createKeyedLimiter({ max: ROOM_IP_ACTIONS_PER_MIN, windowMs: 60 * 1000 });
+
+// Force brute sur les codes (4 lettres) : seuls les échecs comptent. Au-delà, join est refusé, même avec un bon code
+// (sinon le refus lui-même dirait si le code existe). Partagé par tous les jeux. resume n'est pas concerné : son jeton
+// secret de 32 octets ne se devine pas, et resume_failed ne dit pas si la salle existe.
+const FAILS_WINDOW_MS = 10 * 60 * 1000;
+const sharedFailLimiter = createKeyedLimiter({ max: ROOM_IP_MAX_FAILS, windowMs: FAILS_WINDOW_MS });
+// Plafond large : réseau IPv6 /48, ou tout le site si l'IP des clients est incertaine.
+const sharedWideFailLimiter = createKeyedLimiter({ max: ROOM_IP_MAX_FAILS * 20, windowMs: FAILS_WINDOW_MS });
 
 const ERRORS = {
   bad_code: "Code invalide : 4 lettres attendues.",
@@ -50,6 +60,9 @@ function createRoomRegistry(io, opts = {}) {
     graceMs = RESUME_GRACE_MS,
     maxRooms = MAX_ROOMS,
     ipLimiter = sharedIpLimiter,
+    failLimiter = sharedFailLimiter,
+    wideFailLimiter = sharedWideFailLimiter,
+    maxSocketFails = ROOM_SOCKET_MAX_FAILS,
     maxRoomsPerIp = ROOM_IP_MAX_ROOMS,
     inGame = () => false,
     canJoin = () => null,
@@ -68,6 +81,16 @@ function createRoomRegistry(io, opts = {}) {
 
   const rooms = new Map(); // code -> room (Map : insensible à __proto__)
   const allowAuth = createKeyedLimiter({ max: 10, windowMs: 60 * 1000 });
+  const socketFails = createKeyedLimiter({ max: maxSocketFails, windowMs: FAILS_WINDOW_MS });
+  // Compteurs d'échecs concernés par ce socket : [limiteur, clé].
+  function failCounters(socket) {
+    const { ip, sure } = requestIp(socket.handshake.headers, socket.handshake.address);
+    const out = [[socketFails, socket.id]];
+    if (sure) out.push([failLimiter, ip]);
+    const wide = sure ? wideKey(ip) : "*";
+    if (wide) out.push([wideFailLimiter, wide]);
+    return out;
+  }
   const channel = (room) => `${prefix}:${room.code}`;
   const evName = (ev) => (ev.includes(":") ? ev : `${prefix}:${ev}`);
 
@@ -271,6 +294,12 @@ function createRoomRegistry(io, opts = {}) {
       if (!d) return;
       const code = normalizeCode(d.code);
       if (!code) return sendError(socket, "bad_code");
+      const counters = failCounters(socket);
+      if (counters.some(([limiter, key]) => limiter.blocked(key))) return sendError(socket, "rate_limited", "Trop de codes faux. Réessaie dans quelques minutes.");
+      if (!rooms.has(code)) { // avant la résolution du pseudo : deviner un code ne coûte aucune requête à la base
+        for (const [limiter, key] of counters) limiter(key);
+        return sendError(socket, "room_not_found");
+      }
       const username = await pseudoFor(d.username);
       if (!username) return;
       const room = rooms.get(code);
@@ -355,6 +384,7 @@ function createRoomRegistry(io, opts = {}) {
 
   function onSocketDisconnect(socket) {
     allowAuth.delete(socket.id);
+    socketFails.delete(socket.id);
     // socket.data.rooms existe encore à ce stade ; bySocket exige player.connected.
     const cur = bySocket(socket);
     if (!cur) return;
@@ -385,4 +415,4 @@ function createRoomRegistry(io, opts = {}) {
   };
 }
 
-module.exports = { createRoomRegistry, sharedIpLimiter };
+module.exports = { createRoomRegistry, sharedIpLimiter, sharedFailLimiter };

@@ -531,7 +531,7 @@ window.lyricsShowPage = id => {
 
     function fill(sel, values, labelAll) {
       const prev = sel.value;
-      sel.innerHTML = '';
+      sel.replaceChildren();
       const all = document.createElement('option');
       all.value = ''; all.textContent = labelAll; sel.appendChild(all);
       [...values].sort((a, b) => ('' + a).localeCompare('' + b, 'fr', { numeric: true })).forEach(v => {
@@ -544,7 +544,7 @@ window.lyricsShowPage = id => {
     fill(els.artist, artists, 'Tous artistes');
 
     const prev = els.year.value;
-    els.year.innerHTML = '';
+    els.year.replaceChildren();
     const all = document.createElement('option'); all.value = ''; all.textContent = 'Toutes années';
     els.year.appendChild(all);
     [...years].sort((a, b) => b - a).forEach(y => {
