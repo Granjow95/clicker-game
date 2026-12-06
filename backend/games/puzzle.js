@@ -21,6 +21,7 @@ const MAX_SAVED_HELPERS = 20;
 const TIDY_MS = 2000;
 const BIG_MS = 10000; // entre deux envois complets (lancement, rangement) d'un grand puzzle
 const DEFAULT_CONFIG = { image: G.IMAGES[0].id, taille: "petit" };
+const CURSOR_PER_S = 12; // le client en envoie 8 par seconde au plus (move compris)
 
 const ERRORS = {
   invalid: "Requête invalide.",
@@ -81,6 +82,15 @@ function createPuzzle(io, results, opts = {}) {
     onRemove: (room, player) => { if (room.players.length) releaseAll(room, player.pid); },
     snapshotFor: (room) => view(room),
   });
+
+  // Curseur reçu : { x, y } bornés à la table et arrondis, null pour « hors du plateau », undefined si invalide.
+  function cursorOf(plan, d) {
+    if (d.x === undefined && d.y === undefined) return null;
+    if (typeof d.x !== "number" || typeof d.y !== "number" || !Number.isFinite(d.x) || !Number.isFinite(d.y)) return undefined;
+    const t = plan.table;
+    const fit = (v, a, l) => Math.round(Math.min(a + l, Math.max(a, v)) * 10) / 10;
+    return { x: fit(d.x, t.x, t.w), y: fit(d.y, t.y, t.h) };
+  }
 
   const heldBy = (st, pid) => {
     for (const [id, h] of st.held) if (h.pid === pid) return id;
@@ -226,6 +236,8 @@ function createPuzzle(io, results, opts = {}) {
     const allowSync = createRateLimiter({ capacity: 4, perSecond: 0.5 });
     const allowSyncBig = createRateLimiter({ capacity: 2, perSecond: 1 / 8 }); // 100 Ko par état au-delà de 350 pièces
     const allowState = createRateLimiter({ capacity: 8, perSecond: 2 }); // actions de l'hôte : état complet envoyé à toute la salle
+    const allowCursor = createRateLimiter({ capacity: CURSOR_PER_S, perSecond: CURSOR_PER_S }); // chaque curseur part vers 7 joueurs
+    let cursorShown = false; // une disparition (non volatile) n'est relayée que s'il y avait un curseur à effacer
     const fail = (code) => {
       socket.emit("pz:error", { code, message: ERRORS[code] || ERRORS.invalid });
       return null; // emit() rend une valeur vraie : jamais confondue avec un contexte
@@ -342,7 +354,20 @@ function createPuzzle(io, results, opts = {}) {
       const { dx, dy } = g;
       if (!G.deplacer(c.st.jeu, d.id, d.dx, d.dy) || (g.dx === dx && g.dy === dy)) return;
       h.at = Date.now();
-      toOthers(c.room, c.player.pid, "move", { id: d.id, dx: g.dx, dy: g.dy }, true);
+      const cur = d.x !== undefined && allowCursor() ? cursorOf(c.st.jeu.plan, d) : null; // la main qui tient la pièce, facultative
+      if (cur) cursorShown = true;
+      toOthers(c.room, c.player.pid, "move", cur ? { id: d.id, dx: g.dx, dy: g.dy, ...cur } : { id: d.id, dx: g.dx, dy: g.dy }, true);
+    });
+
+    // Curseur d'un joueur sur la table (coordonnées du monde), rediffusé aux autres. Sans x ni y : il a quitté le plateau.
+    on("pz:cursor", (data) => {
+      const c = playCtx();
+      if (!c || !data || typeof data !== "object" || !allowCursor()) return;
+      const cur = cursorOf(c.st.jeu.plan, data);
+      if (cur === undefined || (!cur && !cursorShown)) return;
+      cursorShown = !!cur;
+      // Une position perdue est vite remplacée ; la disparition, elle, doit arriver.
+      toOthers(c.room, c.player.pid, "cursor", cur ? { pid: c.player.pid, ...cur } : { pid: c.player.pid }, !!cur);
     });
 
     on("pz:drop", (data, ack) => {

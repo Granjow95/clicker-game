@@ -8,7 +8,7 @@
   const GRACE_MS = 120000;
   const VOL_MS = 15000; // mêmes délais que HOLD_MS et HOLD_MAX côté serveur
   const VOL_MAX_MS = VOL_MS * 6;
-  const ENVOI_MS = 125; // 8 positions par seconde
+  const ENVOI_MS = 125; // 8 positions par seconde, pièce tenue et curseur confondus
   const ACK_MS = 5000;
   const CLE_PARTIE = 'granGames:puzzle:partie';
   const CLE_RECORDS = 'granGames:puzzle:records';
@@ -36,7 +36,7 @@
     ecran: null, username: '', busyTimer: 0, demande: false,
     // salle
     code: null, you: null, hostId: null, players: [], names: {}, rangs: {}, st: null, rev: 0, auto: false, replaced: false, tenus: new Map(),
-    geste: null, envoi: 0, envoiTimer: 0, enAttente: null, syncAt: 0, syncTimer: 0, syncEnVol: false,
+    geste: null, envoi: 0, envoiTimer: 0, enAttente: null, curseur: null, curseurNeuf: false, syncAt: 0, syncTimer: 0, syncEnVol: false,
     // partie
     etat: null, plateau: null, ui: {}, temps: 0, depuis: 0, tic: 0, sauveTimer: 0, sauveEchec: false, agrandi: false,
     copieTimer: 0, aCharger: null, douteux: false, ticVu: 0,
@@ -190,7 +190,7 @@
     if (S.plateau) { S.plateau.detruire(); S.plateau = null; }
     document.body.classList.remove('pz-plein');
     S.agrandi = false;
-    S.geste = null; S.enAttente = null;
+    S.geste = null; S.enAttente = null; S.curseur = null; S.curseurNeuf = false;
     S.ui = {};
   }
 
@@ -276,7 +276,7 @@
       nomDe, couleurDe,
       tenusIds: () => [...S.tenus.keys()],
       tenuPar: (id) => { const t = S.tenus.get(id); return t ? t.pid : null; },
-      peutJouer, onPrise, onBouge, onDepot, onAnnonce: annoncer,
+      peutJouer, onPrise, onBouge, onDepot, onAnnonce: annoncer, onCurseur,
     });
     S.plateau.canvas.focus({ preventScroll: true });
     S.tic = setInterval(majTemps, 1000);
@@ -327,7 +327,14 @@
     return !t || Date.now() - t.at >= VOL_MS || Date.now() - t.depuis >= VOL_MAX_MS;
   }
   function onPrise(id, piece) { if (multi()) envoyerPrise(id, piece); }
-  function onBouge(id, dx, dy) { if (multi()) envoyerPosition(id, dx, dy); } // en solo, on sauvegarde au dépôt
+  function onBouge(id, dx, dy) { if (multi()) { S.enAttente = { id, dx, dy }; planifierEnvoi(); } } // en solo, on sauvegarde au dépôt
+  // Notre main sur la table (coordonnées du monde), ou null hors du plateau : montrée aux autres joueurs.
+  function onCurseur(pos) {
+    if (!multi() || (!pos && !S.curseur)) return;
+    S.curseur = pos ? { x: Math.round(pos.x * 10) / 10, y: Math.round(pos.y * 10) / 10 } : null;
+    S.curseurNeuf = true;
+    planifierEnvoi();
+  }
   function onDepot(id, dx, dy) {
     if (multi()) { envoyerDepot(id, dx, dy); return; }
     const r = G.deposer(S.etat, id, dx, dy);
@@ -574,15 +581,24 @@
     const g = S.etat.groupes.get(id);
     if (g) socket.emit('pz:drop', { id, dx: g.dx, dy: g.dy });
   }
-  function envoyerPosition(id, dx, dy) {
-    S.enAttente = { id, dx, dy };
+  // Un seul envoi par intervalle : la pièce tenue emporte le curseur avec elle, sinon le curseur part seul.
+  function planifierEnvoi() {
     if (S.envoiTimer) return;
     S.envoiTimer = setTimeout(() => {
       S.envoiTimer = 0;
       const m = S.enAttente;
+      const c = S.curseurNeuf ? S.curseur : undefined;
       S.enAttente = null;
+      S.curseurNeuf = false;
+      if (!multi() || !socket.connected || !enPartieMulti()) return;
       S.envoi = Date.now();
-      if (m && multi() && socket.connected) socket.volatile.emit('pz:move', m); // décalage absolu : une position perdue est sans conséquence
+      // Positions absolues : une perdue est sans conséquence (volatile). La disparition du curseur, elle, doit arriver.
+      const prise = S.plateau && S.plateau.prise();
+      const main = S.curseur && prise && !prise.clavier ? S.curseur : null; // au clavier, la souris n'a rien à voir avec la pièce
+      if (m) socket.volatile.emit('pz:move', main ? { ...m, ...main } : m);
+      if (c === null) socket.emit('pz:cursor', {}); // rare : un message de plus passe dans la rafale permise
+      else if (c && !m) socket.volatile.emit('pz:cursor', c);
+      else if (c && !main) { S.curseurNeuf = true; planifierEnvoi(); } // jamais deux envois par intervalle (anti-flood à 15/s)
     }, Math.max(0, ENVOI_MS - (Date.now() - S.envoi)));
   }
   function envoyerDepot(id, dx, dy) {
@@ -740,6 +756,7 @@
     clearInterval(S.tic); S.tic = 0;
     majTemps();
     S.plateau.feter();
+    S.plateau.oublierCurseurs(); // plus rien à montrer sur l'image terminée
     const contribs = Object.values(S.st.contribs).sort((a, b) => b.n - a.n);
     const avant = S.st.anciens.map((c) => `${c.username} ${c.n}`).join(', ');
     const hote = estHote();
@@ -796,6 +813,7 @@
       if (!S.code) return;
       const hoteAvant = S.hostId;
       S.hostId = d.hostId; setJoueurs(d.players);
+      if (S.plateau) S.plateau.garderCurseurs(new Set(S.players.filter((p) => p.connected !== false).map((p) => p.id)));
       if (!S.st) return;
       const bascule = hoteAvant !== S.hostId && (hoteAvant === S.you || S.hostId === S.you);
       if (S.ecran === 'salon') { if (bascule) afficherSalon({ focus: false }); else majSalon(); } else if (S.ecran === 'jeu') {
@@ -818,8 +836,16 @@
       const t = S.tenus.get(d.id);
       if (!g || g.fixe || !t) return;
       t.at = Date.now();
+      const x0 = g.dx; const y0 = g.dy;
       g.dx = d.dx; g.dy = d.dy;
-      if (S.plateau) S.plateau.peindreTenues();
+      if (!S.plateau) return;
+      S.plateau.glisser(d.id, x0, y0, d.dx, d.dy);
+      if (Number.isFinite(d.x) && Number.isFinite(d.y)) S.plateau.curseur(t.pid, d.x, d.y);
+    },
+    'pz:cursor': (d) => {
+      if (!enJeuMulti() || !S.plateau || !d || d.pid === S.you || !S.names[d.pid]) return;
+      if (Number.isFinite(d.x) && Number.isFinite(d.y)) S.plateau.curseur(d.pid, d.x, d.y);
+      else S.plateau.curseur(d.pid, null);
     },
     'pz:release': (d) => {
       if (!enJeuMulti()) return;
@@ -880,7 +906,8 @@
       if (enPartieMulti()) granReprise.touch(P, GRACE_MS);
       perdreGeste();
       S.tenus = new Map();
-      if (S.plateau) S.plateau.peindre();
+      S.curseur = null;
+      if (S.plateau) { S.plateau.oublierCurseurs(); S.plateau.peindre(); }
       statut.textContent = 'Connexion perdue. Reconnexion en cours…';
       statut.hidden = false;
     },

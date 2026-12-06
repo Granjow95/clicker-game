@@ -250,6 +250,65 @@ test("pz : verrou, déplacement, dépôt et emboîtement diffusés à tous", asy
   assert.equal(st.held.size, 0);
 });
 
+test("pz : curseurs relayés aux autres seulement, bornés à la table, disparition fiable, limités", async () => {
+  const { a, b, code, st } = await table();
+  const t = st.jeu.plan.table;
+  const rien = [];
+  a.on("pz:cursor", (d) => rien.push(d));
+  const vu = once(b, "pz:cursor");
+  a.emit("pz:cursor", { x: 12.345, y: -7.04 });
+  assert.deepEqual(await vu, { pid: a.joined.you, x: 12.3, y: -7 });
+  const borne = once(b, "pz:cursor");
+  a.emit("pz:cursor", { x: 1e9, y: -1e9 });
+  assert.deepEqual(await borne, { pid: a.joined.you, x: Math.round((t.x + t.w) * 10) / 10, y: Math.round(t.y * 10) / 10 });
+  const parti = once(b, "pz:cursor");
+  a.emit("pz:cursor", {});
+  assert.deepEqual(await parti, { pid: a.joined.you });
+  // Valeurs invalides : rien n'est relayé.
+  const recus = [];
+  b.on("pz:cursor", (d) => recus.push(d));
+  for (const d of [null, 5, "x", { x: "1", y: 2 }, { x: 1 }, { x: NaN, y: 0 }, { x: Infinity, y: 0 }, { x: [1], y: 2 }, { x: 1, y: { valueOf: 2 } }]) a.emit("pz:cursor", d);
+  await wait(60);
+  assert.deepEqual(recus, []);
+  // Pièce tenue : le curseur voyage avec le déplacement.
+  await ask(a, "pz:grab", { piece: 2 });
+  const bouge = once(b, "pz:move");
+  a.emit("pz:move", { id: 2, dx: 50, dy: 20, x: 300, y: "pas un nombre" });
+  assert.deepEqual(await bouge, { id: 2, dx: 50, dy: 20 });
+  const bouge2 = once(b, "pz:move");
+  a.emit("pz:move", { id: 2, dx: 60, dy: 20, x: 300, y: 150 });
+  assert.deepEqual(await bouge2, { id: 2, dx: 60, dy: 20, x: 300, y: 150 });
+  const bouge3 = once(b, "pz:move");
+  a.emit("pz:move", { id: 2, dx: 70, dy: 20, x: -1e9, y: 1e9 });
+  assert.deepEqual(await bouge3, { id: 2, dx: 70, dy: 20, x: Math.round(t.x * 10) / 10, y: Math.round((t.y + t.h) * 10) / 10 });
+  // Limiteur : une rafale ne passe pas en entier (disparitions, jamais perdues en route contrairement aux positions).
+  await wait(1100);
+  recus.length = 0;
+  for (let i = 0; i < 25; i += 1) a.emit("pz:cursor", i % 2 ? {} : { x: i, y: i });
+  await wait(150);
+  const effaces = recus.filter((d) => d.x === undefined).length;
+  assert.ok(effaces >= 5 && effaces <= 7, `${effaces} disparitions relayées`);
+  assert.ok(recus.length <= 13, `${recus.length} relayés`);
+  // Disparition sans curseur affiché : rien à relayer.
+  await wait(1100);
+  a.emit("pz:cursor", {}); // efface ce qui restait de la rafale
+  await wait(60);
+  recus.length = 0;
+  a.emit("pz:cursor", {});
+  a.emit("pz:cursor", {});
+  await wait(60);
+  assert.equal(recus.length, 0);
+  assert.deepEqual(rien, [], "jamais renvoyé à son auteur");
+  // Hors partie : ignoré.
+  a.emit("pz:lobby", {});
+  await once(b, "pz:state");
+  recus.length = 0;
+  a.emit("pz:cursor", { x: 1, y: 1 });
+  await wait(60);
+  assert.deepEqual(recus, []);
+  assert.ok(room(code));
+});
+
 test("pz : données malveillantes ignorées sans casser la partie", async () => {
   const { a, b, st } = await table();
   for (const d of [null, 5, {}, { piece: -1 }, { piece: 1e9 }, { piece: "1" }, { piece: 1.5 }, { piece: "__proto__" }]) assert.deepEqual(await ask(a, "pz:grab", d), { ok: false });

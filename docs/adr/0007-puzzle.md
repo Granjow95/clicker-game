@@ -52,6 +52,13 @@ flowchart LR
 - **Confiance.** La copie vient d'un client : position, temps et pseudos ne prouvent rien. Les anciennes contributions (20 au plus, pseudos nettoyés, total borné aux assemblages) servent à l'affichage seulement, jamais au résultat ni au choix des comptes. Le résultat d'une partie chargée est toujours `unverified`.
 - **Limites acceptées.** Deux salles peuvent reprendre la même copie et diverger, ou la finir chacune. Un absent à la fin garde sa copie. Vider le navigateur la perd. Déployer Render avant Netlify (un ancien serveur ignore `pz:load`).
 
+## Curseurs des joueurs (ajout du 2026-12-06)
+
+- **Protocole.** `pz:cursor { x, y }` (coordonnées du monde) ou `{}` (main sortie du plateau, page masquée, doigt levé), en phase `play` seulement. Pendant un glisser à la souris ou au doigt, `pz:move` emporte `x, y` : la pièce et la main arrivent dans le même message. Le client n'envoie jamais plus de 8 messages par seconde, pièce et curseur confondus.
+- **Serveur.** Coordonnées vérifiées (nombres finis), bornées à la table, arrondies au dixième ; limiteur de 12/s par socket partagé entre `pz:cursor` et les `x, y` de `pz:move` (chaque message part vers 7 joueurs). Relais aux autres seulement, `pid` fixé par le serveur ; positions en volatil, disparition non volatile et relayée seulement s'il y avait un curseur affiché.
+- **Fluidité.** Chaque client affiche les mains et les pièces tenues par les autres avec 150 ms de retard, interpolées entre deux positions reçues (une image par rafraîchissement d'écran, pas par message). Après un arrêt, le mouvement repart d'où il s'était arrêté.
+- **Affichage.** Flèche à la couleur du joueur, à taille constante quel que soit le zoom, avec son pseudo (dessiné au canvas) sauf s'il tient une pièce, déjà étiquetée. Curseurs retirés quand le joueur part ou se déconnecte, à la fin du puzzle et à notre propre coupure.
+
 ## Plan et validation
 
 | # | Tâche | Rôle | Validé quand |
