@@ -32,8 +32,13 @@ const granPuzzle = (() => {
     { id: 'bridge', nom: 'Pont Sakura', w: 1200, h: 675 },
     { id: 'miku_sad', nom: 'Miku Mélancolie', w: 1200, h: 675 },
     { id: 'miku_goth', nom: 'Miku Gothique', w: 960, h: 480 },
-
-
+    { id: 'blonde', nom: 'Reine de Velour', w: 1200, h: 748 },
+    { id: 'glass', nom: 'Sirène de verre', w: 1200, h: 675 },
+    { id: 'arab', nom: 'Nuit d’Arabie', w: 1198, h: 683 },
+    { id: 'anti', nom: 'Anti The Holic', w: 1200, h: 675 },
+    { id: 'lullaby', nom: 'La Petite Princesse', w: 1200, h: 872 },
+    { id: 'miku_clown', nom: 'Miku Casino', w: 1024, h: 629 },
+    { id: 'dangan', nom: 'Celestia Danganronpa', w: 1200, h: 749 },
   ];
   const TAILLES = [
     { id: 'mini', nom: 'Mini', vise: 24 },
