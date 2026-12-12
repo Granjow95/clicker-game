@@ -20,6 +20,7 @@ const granPuzzle = (() => {
     { id: 'grenouille', nom: 'La grenouille sous la pluie', w: 735, h: 373 },
     { id: 'livre', nom: 'Le livre aux fées', w: 736, h: 1308 },
     { id: 'atelier', nom: 'L’atelier doré', w: 736, h: 520 },
+    { id: 'nami_winter', nom: 'Nami Winter Wonder', w: 736, h: 434 },
   ];
   const TAILLES = [
     { id: 'mini', nom: 'Mini', vise: 24 },
