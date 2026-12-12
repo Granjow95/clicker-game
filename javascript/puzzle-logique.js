@@ -21,6 +21,19 @@ const granPuzzle = (() => {
     { id: 'livre', nom: 'Le livre aux fées', w: 736, h: 1308 },
     { id: 'atelier', nom: 'L’atelier doré', w: 736, h: 520 },
     { id: 'nami_winter', nom: 'Nami Winter Wonder', w: 736, h: 434 },
+    { id: 'victoria', nom: 'Nami Victoria', w: 734, h: 413 },
+    { id: 'staff_nami', nom: 'Nami Sceptre Splendide', w: 735, h: 449 },
+    { id: 'saya', nom: 'Saya No Uta', w: 735, h: 1161 },
+    { id: 'babis', nom: 'Maid pantin', w: 735, h: 414 },
+    { id: 'miku_sakura', nom: 'Miku Senbonzakura', w: 1200, h: 700 },
+    { id: 'weibo', nom: 'Weibo', w: 1200, h: 675 },
+    { id: 'alice_wonderland', nom: 'Alice aux pays des merveilles', w: 960, h: 625 },
+    { id: 'Shasha', nom: 'Shasha', w: 685, h: 385 },
+    { id: 'bridge', nom: 'Pont Sakura', w: 1200, h: 675 },
+    { id: 'miku_sad', nom: 'Miku Mélancolie', w: 1200, h: 675 },
+    { id: 'miku_goth', nom: 'Miku Gothique', w: 960, h: 480 },
+
+
   ];
   const TAILLES = [
     { id: 'mini', nom: 'Mini', vise: 24 },
