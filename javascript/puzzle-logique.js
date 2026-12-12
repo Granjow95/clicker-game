@@ -28,7 +28,7 @@ const granPuzzle = (() => {
     { id: 'miku_sakura', nom: 'Miku Senbonzakura', w: 1200, h: 700 },
     { id: 'weibo', nom: 'Weibo', w: 1200, h: 675 },
     { id: 'alice_wonderland', nom: 'Alice aux pays des merveilles', w: 960, h: 625 },
-    { id: 'Shasha', nom: 'Shasha', w: 685, h: 385 },
+    { id: 'shasha', nom: 'Shasha', w: 685, h: 385 },
     { id: 'bridge', nom: 'Pont Sakura', w: 1200, h: 675 },
     { id: 'miku_sad', nom: 'Miku Mélancolie', w: 1200, h: 675 },
     { id: 'miku_goth', nom: 'Miku Gothique', w: 960, h: 480 },

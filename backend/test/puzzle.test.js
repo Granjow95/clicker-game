@@ -34,13 +34,13 @@ function tailleJpeg(f) {
 test("puzzle : chaque image du catalogue existe, à la bonne taille, et le dossier ne contient que des .jpg simples", () => {
   const dossier = path.join(ROOT, "images/puzzle");
   for (const i of G.IMAGES) {
-    assert.match(i.id, /^[a-z]+$/);
+    assert.match(i.id, /^[a-z_]+$/);
     assert.deepEqual(tailleJpeg(path.join(dossier, `${i.id}.jpg`)), { w: i.w, h: i.h }, i.id);
     assert.ok(fs.existsSync(path.join(dossier, "vignettes", `${i.id}.jpg`)), i.id);
   }
   const tous = fs.readdirSync(path.join(ROOT, "images"), { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => e.name);
   assert.equal(tous.length, G.IMAGES.length * 2);
-  for (const f of tous) assert.match(f, /^[a-z]+\.jpg$/);
+  for (const f of tous) assert.match(f, /^[a-z_]+\.jpg$/);
 });
 
 test("puzzle : grilles proches de la taille visée, pièces presque carrées, mélange déterministe hors du cadre et sur la table", () => {
