@@ -21,7 +21,8 @@
 .pastille-jeu { width: 14px; height: 14px; border: 2px solid var(--encre); }
 
 /* Page profil */
-.profil { display: flex; flex-direction: column; gap: 48px; padding-block: 48px 96px; }
+.profil { display: flex; flex-direction: column; gap: 48px; padding-block: 48px 24px; }
+.profil > * { min-width: 0; } /* un contenu large (historique) défile dans son cadre, il n'élargit pas la page */
 /* En-tête : avatar | identité | chiffres clés ; sur téléphone, les chiffres passent dessous */
 .profil__entete { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.3fr); gap: 24px 40px; align-items: center; padding: 28px; }
 .profil__identite { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
@@ -37,9 +38,14 @@
 .zone-danger p { color: #EBC9BF; }
 .stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; }
 .stat-jeu { border: var(--trait); padding: 18px; display: flex; flex-direction: column; gap: 14px; }
-.stat-jeu dl { margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
+.stat-jeu dl { margin: 0; min-width: 0; }
+.stat-jeu .stat-jeu__record dd { font-size: 48px; line-height: 1; }
+.stat-jeu .stat-jeu__details { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 8px; padding-top: 12px; border-top: 2px solid rgba(127, 127, 127, .45); }
+.stat-jeu__rejouer { margin-top: auto; display: flex; align-items: center; justify-content: center; min-height: 44px; border: 2px solid currentColor; border-radius: var(--rayon-champ); color: inherit; font-weight: 600; text-decoration: none; }
+.stat-jeu__rejouer:hover { background: var(--parchemin); color: var(--encre); border-color: var(--encre); }
+.stat-jeu__rejouer:focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
 .stat-jeu dt { font-size: 13px; }
-.stat-jeu dd { margin: 0; font: 700 26px var(--police-pixel); }
+.stat-jeu dd { margin: 0; font: 700 26px var(--police-pixel); white-space: nowrap; }
 .stat-jeu--imposteur { background: #1E4D3B; color: #EFE8CC; }
 .stat-jeu--lyrics { background: #2E63B8; color: #FFFFFF; }
 .stat-jeu--karaoke { background: #6E1A1F; color: #EFE8CC; }
@@ -164,17 +170,18 @@
 .stat-jeu--puzzle .stat-jeu__nom { font-size: 28px; }
 .stat-jeu__unite { font-size: 13px; font-weight: 400; margin-left: 4px; }
 .stat-jeu__derniere { margin: 0; font-size: 13px; }
-.profil__invite { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 20px; border: var(--trait); background: var(--parchemin); color: var(--encre); }
+.profil__invite { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 32px; padding: 20px; border: var(--trait); background: var(--parchemin); color: var(--encre); }
 .profil__invite p { margin: 0; line-height: 1.5; max-width: 62ch; }
 .profil__invite[hidden] { display: none; }
 .profil__invite-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.profil__invite .key--fantome { color: var(--encre); border-color: var(--encre); } /* sur parchemin : sans cela, texte clair sur fond clair */
 .stat-jeu--frappe .stat-jeu__nom { font-family: "VT323", monospace; font-size: 34px; color: var(--bouton-dor); }
 .historique__jeu { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; }
 .historique th[scope="row"] { text-align: left; font-weight: 600; }
 .historique .tag { font-size: var(--t-14); font-weight: 600; padding: 3px 8px; border-radius: var(--rayon-champ); border: 2px solid var(--encre); background: var(--parchemin); }
 .historique .tag--gagne { background: var(--pomme); }
 .historique .tag--perdu { background: var(--papier-ombre); }
-.historique__score { font: 700 18px var(--police-pixel); }
+.historique td.historique__score { font: 700 24px var(--police-pixel); font-variant-numeric: tabular-nums; }
 .historique__quand { color: var(--texte-corps-papier); }
 .historique__action { text-align: right; padding-block: 6px; }
 .historique__suppr { width: 44px; height: 44px; display: inline-grid; place-items: center; background: transparent; border: 2px solid transparent; border-radius: 8px; cursor: pointer; }
@@ -183,10 +190,22 @@
 .historique__vide { margin: 0; padding: 20px; }
 .historique tr[hidden] { display: none; }
 @media (max-width: 640px) {
-  .profil { padding-block: 24px 64px; gap: 40px; }
+  .profil { padding-block: 24px 8px; gap: 40px; }
   .profil__entete { padding: 20px; gap: 16px 20px; }
   .profil__avatar { width: 88px; height: 88px; font-size: 52px; }
-  .profil__nom { font-size: var(--t-48); }
+  .profil__nom { font-size: var(--t-34); }
+  .profil__global .stat-global dl > div { padding: 10px 8px; }
+  /* Historique : une ligne = jeu et résultat, puis score et date, corbeille à droite (plus de colonnes coupées) */
+  .historique table { display: block; min-width: 0; }
+  .historique thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .historique tbody { display: block; }
+  .historique tbody tr { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-areas: "jeu jeu resultat action" "score quand resultat action"; align-items: center; column-gap: 12px; padding: 10px 8px 10px 14px; }
+  .historique tbody th, .historique tbody td { padding: 0; }
+  .historique tbody th { grid-area: jeu; }
+  .historique__resultat { grid-area: resultat; }
+  .historique td.historique__score { grid-area: score; }
+  .historique__quand { grid-area: quand; font-size: var(--t-14); }
+  .historique__action { grid-area: action; }
 }
 .illustration-parchemin { fill: var(--parchemin); }
 .profil__avatar img { width: 100%; height: 100%; object-fit: cover; }
@@ -196,6 +215,8 @@
 .profil__note { margin: 0; font-size: 14px; line-height: 1.5; color: var(--texte-doux-papier); max-width: 62ch; }
 .profil__vide { margin: 0; padding: 18px 20px; border: var(--trait); background: var(--parchemin); color: var(--encre); font-size: 15px; line-height: 1.5; grid-column: 1 / -1; }
 .stat-global { grid-column: 1 / -1; border: var(--trait); padding: 20px; background: var(--parchemin); color: var(--encre); }
+.profil__global .stat-global dl { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.profil__global .stat-global dl > div { display: flex; flex-direction: column; justify-content: space-between; gap: 4px; padding: 12px; background: var(--papier-ombre); }
 .stat-global dl { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px 24px; }
 .stat-global dt { font-size: 13px; }
 .stat-global dd { margin: 0; font: 700 40px/1.1 var(--police-pixel); font-variant-numeric: tabular-nums; }
@@ -203,6 +224,7 @@
 .stat-jeu dd { font-variant-numeric: tabular-nums; }
 @media (max-width: 640px) {
   .stat-global dd { font-size: 32px; }
+  .stat-global dt { font-size: 12px; line-height: 1.3; }
 }
 
 /* Entrée de la vue : écran vers écran, cascade de 40 ms (transform + opacity + filter seulement) */

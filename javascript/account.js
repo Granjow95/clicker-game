@@ -480,12 +480,14 @@ const granAccount = (() => {
       const meilleur = el('dd', {}, '0');
       granUI.countUp(meilleur, l.meilleur);
       meilleur.append(el('span', { class: 'stat-jeu__unite' }, jeu.unite || ''));
-      carte.append(el('dl', {}, statCell('Parties', l.parties), statCell('Victoires', l.victoires),
-        statCell('Score total', l.total), el('div', {}, el('dt', {}, 'Meilleur score'), meilleur)));
+      carte.append(
+        el('dl', { class: 'stat-jeu__record' }, el('div', {}, el('dt', {}, 'Meilleur score'), meilleur)),
+        el('dl', { class: 'stat-jeu__details' }, statCell('Parties', l.parties), statCell('Victoires', l.victoires), statCell('Score total', l.total)));
       if (l.derniere) {
         const d = new Date(l.derniere);
         if (!Number.isNaN(d.getTime())) carte.append(el('p', { class: 'stat-jeu__derniere' }, `Dernière partie (ici) : ${d.toLocaleDateString('fr-FR')}`));
       }
+      carte.append(el('a', { class: 'stat-jeu__rejouer', href: `#${jeu.route}`, 'aria-label': `Rejouer à ${jeu.nom}` }, 'Rejouer'));
       return carte;
     });
     const aEssayer = lignes.filter((l) => !l.parties);
@@ -510,20 +512,20 @@ const granAccount = (() => {
     const enAttente = new Set(Array.from(pending).map((e) => e.id));
     const rows = history.filter((r) => (!filtre || r.game === filtre) && !enAttente.has(r.id));
     if (!rows.length) { P.hist.replaceChildren(el('p', { class: 'historique__vide' }, filtre ? `Aucune partie de ${GAMES[filtre]} pour l'instant.` : 'Aucune partie.')); return; }
-    const th = (t, sr) => el('th', { scope: 'col' }, sr ? el('span', { class: 'sr-only' }, t) : t);
+    const th = (t, sr) => el('th', { scope: 'col', role: 'columnheader' }, sr ? el('span', { class: 'sr-only' }, t) : t);
     const body = rows.map((r) => {
-      const tr = el('tr', {},
-        el('th', { scope: 'row' }, el('span', { class: 'historique__jeu' }, el('span', { class: `pastille-jeu pastille-jeu--${r.game}`, 'aria-hidden': 'true' }), GAMES[r.game] || r.game)),
-        el('td', {}, resultTag(r)),
-        el('td', { class: 'historique__score' }, String(r.score)),
-        el('td', { class: 'historique__quand' }, new Date(r.created_at).toLocaleDateString('fr-FR')),
-        el('td', { class: 'historique__action' }));
+      const tr = el('tr', { role: 'row' },
+        el('th', { scope: 'row', role: 'rowheader' }, el('span', { class: 'historique__jeu' }, el('span', { class: `pastille-jeu pastille-jeu--${r.game}`, 'aria-hidden': 'true' }), GAMES[r.game] || r.game)),
+        el('td', { class: 'historique__resultat', role: 'cell' }, resultTag(r)),
+        el('td', { class: 'historique__score', role: 'cell' }, String(r.score)),
+        el('td', { class: 'historique__quand', role: 'cell' }, new Date(r.created_at).toLocaleDateString('fr-FR')),
+        el('td', { class: 'historique__action', role: 'cell' }));
       if (r.id) tr.lastChild.append(el('button', { type: 'button', class: 'historique__suppr', 'aria-label': `Supprimer cette partie (${GAMES[r.game] || r.game})`, onclick: () => removeGame(r, tr) }, trash()));
       return tr;
     });
-    P.hist.replaceChildren(el('table', {},
-      el('thead', {}, el('tr', {}, th('Jeu'), th('Résultat'), th('Score'), th('Quand'), th('Actions', true))),
-      el('tbody', {}, body)));
+    P.hist.replaceChildren(el('table', { role: 'table' },
+      el('thead', { role: 'rowgroup' }, el('tr', { role: 'row' }, th('Jeu'), th('Résultat'), th('Score'), th('Quand'), th('Actions', true))),
+      el('tbody', { role: 'rowgroup' }, body)));
   }
 
   // Suppression sans confirmation : la ligne disparaît, la vraie suppression part après 6 s sauf « Annuler ».

@@ -127,10 +127,10 @@
 .zone-fiche { padding-top: 96px; }
 
 /* --- Pied de page "GG" --- */
-.pied { margin-top: 120px; background: var(--encre); border-top: 4px solid var(--lichen-bord); }
-.pied__dedans { padding-block: 56px 40px; display: flex; flex-wrap: wrap; gap: 32px 64px; align-items: end; justify-content: space-between; }
-.pied__gg { font: 700 clamp(96px, 16vw, 220px)/.8 var(--police-pixel); color: var(--lichen); }
-.pied__liens { display: grid; grid-template-columns: repeat(2, minmax(160px, auto)); gap: 12px 48px; }
+.pied { margin-top: 72px; background: var(--encre); border-top: 4px solid var(--lichen-bord); }
+.pied__dedans { padding-block: 32px; display: flex; flex-wrap: wrap; gap: 20px 32px; align-items: center; }
+.pied__gg { font: 700 96px/.8 var(--police-pixel); color: var(--bouton-dor); }
+.pied__liens { display: flex; flex-wrap: wrap; gap: 12px; margin-left: auto; }
 
 /* --- 404 : cartouche coincée --- */
 .coincee { animation: coincee 3s var(--ease-in-out) infinite; transform-origin: 50% 100%; }
@@ -199,8 +199,8 @@
 .pied__phrase { font-size: 18px; font-weight: 600; }
 .pied__mention { font-size: 15px; color: var(--texte-doux); }
 .pied a:focus-visible { outline-color: var(--parchemin); }
-.pied .pied__liens a { color: var(--bouton-dor); }
-.pied .pied__liens a:hover { color: var(--parchemin); }
+.pied .pied__liens a { display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 18px; border: 2px solid var(--lichen-bord); border-radius: var(--rayon-champ); color: var(--parchemin); font-weight: 600; text-decoration: none; }
+.pied .pied__liens a:hover { border-color: var(--bouton-dor); color: var(--bouton-dor); }
 
 /* 404 */
 .erreur404 { padding-block: 56px 72px; display: flex; flex-wrap: wrap; align-items: center; gap: 48px 80px; min-height: 70vh; }
@@ -227,10 +227,12 @@
   .zone-fiche { padding-top: 56px; }
   .fiche { padding: 24px 20px; }
   .fiche .key { width: 100%; }
-  .pied { margin-top: 64px; }
-  .pied__dedans { padding-block: 32px 40px; }
-  .pied__gg { font-size: 120px; }
-  .pied__liens { grid-template-columns: 1fr 1fr; gap: 14px 16px; }
+  .pied { margin-top: 48px; }
+  .pied__dedans { padding-block: 24px; gap: 16px; }
+  .pied__gg { font-size: 64px; }
+  .pied__gauche { flex: 1; min-width: 0; }
+  .pied__liens { width: 100%; margin-left: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .pied .pied__liens a { padding: 0 6px; text-align: center; line-height: 1.2; }
   .erreur404 { padding-block: 32px 48px; }
   .erreur404__scene { flex: 1 1 100%; height: 400px; }
   .erreur404__titre { font-size: 34px; }
