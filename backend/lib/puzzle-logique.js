@@ -65,6 +65,9 @@ const granPuzzle = (() => {
     { id: 'corbeau', nom: 'Le corbeau et la lueur', w: 640, h: 425 },
     { id: 'robe_rouge', nom: 'La robe rouge', w: 1200, h: 675 },
     { id: 'bus_jaune', nom: 'Le bus jaune', w: 736, h: 414 },
+    { id: 'poissons_verre', nom: 'Les poissons de verre', w: 736, h: 425 },
+    { id: 'hibou_horloges', nom: 'Le hibou et les horloges', w: 736, h: 372 },
+    { id: 'princesse_roses', nom: 'La princesse aux roses', w: 735, h: 524 },
   ];
   const TAILLES = [
     { id: 'mini', nom: 'Mini', vise: 24 },
